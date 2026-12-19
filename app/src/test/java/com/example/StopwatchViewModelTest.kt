@@ -68,6 +68,38 @@ class StopwatchViewModelTest {
     }
 
     @Test
+    fun settings_andTwoFingerResetToggle_workAsExpected() {
+        var persisted: Boolean? = null
+        val vm = StopwatchViewModel(
+            clockNanos = { fakeNanos },
+            initialTwoFingerResetEnabled = true,
+            onPersistTwoFingerReset = { persisted = it },
+        )
+
+        assertEquals(false, vm.uiState.value.isSettingsOpen)
+        vm.openSettings()
+        assertEquals(true, vm.uiState.value.isSettingsOpen)
+        vm.closeSettings()
+        assertEquals(false, vm.uiState.value.isSettingsOpen)
+
+        vm.setTwoFingerResetEnabled(false)
+        assertEquals(false, vm.uiState.value.isTwoFingerResetEnabled)
+        assertEquals(false, persisted)
+
+        vm.onTap()
+        fakeNanos += 1_500_000_000L
+        vm.onReset()
+        assertEquals(StopwatchPhase.RUNNING, vm.uiState.value.phase)
+        assertEquals(1_500L, vm.currentElapsedMillis())
+
+        vm.setTwoFingerResetEnabled(true)
+        assertEquals(true, persisted)
+        vm.onReset()
+        assertEquals(StopwatchPhase.IDLE, vm.uiState.value.phase)
+        assertEquals(0L, vm.currentElapsedMillis())
+    }
+
+    @Test
     fun formatter_formatsSubMinuteMinuteAndHourCorrectly() {
         assertEquals("0.000", StopwatchFormatter.formatElapsedMillis(0L))
         assertEquals("0.000", StopwatchFormatter.formatElapsedMillis(-100L))

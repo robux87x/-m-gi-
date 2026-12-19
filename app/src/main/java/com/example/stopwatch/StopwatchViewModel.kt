@@ -2,6 +2,7 @@ package com.example.stopwatch
 
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,13 +18,19 @@ data class StopwatchUiState(
     val phase: StopwatchPhase = StopwatchPhase.IDLE,
     val startTimeNanos: Long = 0L,
     val frozenElapsedMillis: Long = 0L,
+    val isTwoFingerResetEnabled: Boolean = true,
+    val isSettingsOpen: Boolean = false,
 )
 
 class StopwatchViewModel(
     private val clockNanos: () -> Long = { SystemClock.elapsedRealtimeNanos() },
+    initialTwoFingerResetEnabled: Boolean = true,
+    private val onPersistTwoFingerReset: (Boolean) -> Unit = {},
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(StopwatchUiState())
+    private val _uiState = MutableStateFlow(
+        StopwatchUiState(isTwoFingerResetEnabled = initialTwoFingerResetEnabled),
+    )
     val uiState: StateFlow<StopwatchUiState> = _uiState.asStateFlow()
 
     /**
@@ -36,7 +43,7 @@ class StopwatchViewModel(
         val nowNanos = clockNanos()
         _uiState.update { current ->
             when (current.phase) {
-                StopwatchPhase.IDLE -> StopwatchUiState(
+                StopwatchPhase.IDLE -> current.copy(
                     phase = StopwatchPhase.RUNNING,
                     startTimeNanos = nowNanos,
                     frozenElapsedMillis = 0L,
@@ -44,14 +51,14 @@ class StopwatchViewModel(
 
                 StopwatchPhase.RUNNING -> {
                     val elapsedMillis = ((nowNanos - current.startTimeNanos).coerceAtLeast(0L)) / NANOS_PER_MILLI
-                    StopwatchUiState(
+                    current.copy(
                         phase = StopwatchPhase.STOPPED,
                         startTimeNanos = 0L,
                         frozenElapsedMillis = elapsedMillis,
                     )
                 }
 
-                StopwatchPhase.STOPPED -> StopwatchUiState(
+                StopwatchPhase.STOPPED -> current.copy(
                     phase = StopwatchPhase.RUNNING,
                     startTimeNanos = nowNanos,
                     frozenElapsedMillis = 0L,
@@ -61,11 +68,27 @@ class StopwatchViewModel(
     }
 
     fun onReset() {
-        _uiState.value = StopwatchUiState(
-            phase = StopwatchPhase.IDLE,
-            startTimeNanos = 0L,
-            frozenElapsedMillis = 0L,
-        )
+        if (!_uiState.value.isTwoFingerResetEnabled) return
+        _uiState.update { current ->
+            current.copy(
+                phase = StopwatchPhase.IDLE,
+                startTimeNanos = 0L,
+                frozenElapsedMillis = 0L,
+            )
+        }
+    }
+
+    fun openSettings() {
+        _uiState.update { it.copy(isSettingsOpen = true) }
+    }
+
+    fun closeSettings() {
+        _uiState.update { it.copy(isSettingsOpen = false) }
+    }
+
+    fun setTwoFingerResetEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(isTwoFingerResetEnabled = enabled) }
+        onPersistTwoFingerReset(enabled)
     }
 
     fun currentElapsedMillis(): Long {
@@ -74,6 +97,19 @@ class StopwatchViewModel(
             StopwatchPhase.IDLE -> 0L
             StopwatchPhase.STOPPED -> snapshot.frozenElapsedMillis
             StopwatchPhase.RUNNING -> ((clockNanos() - snapshot.startTimeNanos).coerceAtLeast(0L)) / NANOS_PER_MILLI
+        }
+    }
+
+    class Factory(
+        private val initialTwoFingerResetEnabled: Boolean,
+        private val onPersistTwoFingerReset: (Boolean) -> Unit,
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return StopwatchViewModel(
+                initialTwoFingerResetEnabled = initialTwoFingerResetEnabled,
+                onPersistTwoFingerReset = onPersistTwoFingerReset,
+            ) as T
         }
     }
 

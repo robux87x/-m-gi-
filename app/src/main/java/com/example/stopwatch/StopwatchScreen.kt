@@ -1,8 +1,13 @@
 package com.example.stopwatch
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -33,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -44,6 +50,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -58,6 +65,13 @@ import com.example.ui.theme.DemGioTheme
 import com.example.ui.theme.SubtleWhiteRipple
 import kotlinx.coroutines.isActive
 
+private enum class GestureOutcome {
+    SINGLE_TAP,
+    WAIT_MULTITOUCH,
+    LONG_PRESS_SETTINGS,
+    CANCELLED,
+}
+
 @Composable
 fun StopwatchRoute(
     viewModel: StopwatchViewModel,
@@ -67,8 +81,8 @@ fun StopwatchRoute(
     var displayMillis by remember { mutableLongStateOf(viewModel.currentElapsedMillis()) }
 
     val view = LocalView.current
-    DisposableEffect(view, uiState.phase) {
-        view.keepScreenOn = uiState.phase == StopwatchPhase.RUNNING
+    DisposableEffect(view, uiState.phase, uiState.isSettingsOpen) {
+        view.keepScreenOn = !uiState.isSettingsOpen && uiState.phase == StopwatchPhase.RUNNING
         onDispose {
             view.keepScreenOn = false
         }
@@ -95,21 +109,43 @@ fun StopwatchRoute(
         }
     }
 
-    StopwatchScreen(
-        phase = uiState.phase,
-        displayMillis = displayMillis,
-        onTap = viewModel::onTap,
-        onReset = viewModel::onReset,
-        modifier = modifier,
-    )
+    AnimatedContent(
+        targetState = uiState.isSettingsOpen,
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        transitionSpec = {
+            fadeIn(animationSpec = tween(180)) togetherWith fadeOut(animationSpec = tween(160))
+        },
+        label = "stopwatch_settings_transition",
+    ) { showSettings ->
+        if (showSettings) {
+            SettingsScreen(
+                isTwoFingerResetEnabled = uiState.isTwoFingerResetEnabled,
+                onToggleTwoFingerReset = viewModel::setTwoFingerResetEnabled,
+                onBack = viewModel::closeSettings,
+            )
+        } else {
+            StopwatchScreen(
+                phase = uiState.phase,
+                displayMillis = displayMillis,
+                isTwoFingerResetEnabled = uiState.isTwoFingerResetEnabled,
+                onTap = viewModel::onTap,
+                onReset = viewModel::onReset,
+                onOpenSettings = viewModel::openSettings,
+            )
+        }
+    }
 }
 
 @Composable
 fun StopwatchScreen(
     phase: StopwatchPhase,
     displayMillis: Long,
+    isTwoFingerResetEnabled: Boolean,
     onTap: () -> Unit,
     onReset: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
@@ -117,8 +153,10 @@ fun StopwatchScreen(
     var isPressed by remember { mutableStateOf(false) }
 
     val currentPhase by rememberUpdatedState(phase)
+    val currentTwoFingerResetEnabled by rememberUpdatedState(isTwoFingerResetEnabled)
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnReset by rememberUpdatedState(onReset)
+    val currentOnOpenSettings by rememberUpdatedState(onOpenSettings)
 
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.97f else 1f,
@@ -144,6 +182,7 @@ fun StopwatchScreen(
     }
 
     val resetActionLabel = stringResource(R.string.action_reset)
+    val openSettingsActionLabel = stringResource(R.string.action_open_settings)
 
     val accessibilityDescription = stringResource(
         R.string.cd_stopwatch_status,
@@ -157,10 +196,17 @@ fun StopwatchScreen(
     }
 
     val triggerReset = {
-        if (currentPhase != StopwatchPhase.IDLE) {
-            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (currentTwoFingerResetEnabled) {
+            if (currentPhase != StopwatchPhase.IDLE) {
+                hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+            }
+            currentOnReset()
         }
-        currentOnReset()
+    }
+
+    val triggerOpenSettings = {
+        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+        currentOnOpenSettings()
     }
 
     Box(
@@ -183,31 +229,89 @@ fun StopwatchScreen(
                     isPressed = true
 
                     var maxPointerCount = 1
-                    var anyPressed = true
-                    var anyCancelled = false
+                    val longPressTimeoutMs = viewConfiguration.longPressTimeoutMillis
 
-                    while (anyPressed) {
-                        val event = awaitPointerEvent()
-                        val pressedCount = event.changes.count { it.pressed }
-                        if (pressedCount > maxPointerCount) {
-                            maxPointerCount = pressedCount
+                    val outcome = try {
+                        withTimeout(longPressTimeoutMs) {
+                            var result = GestureOutcome.SINGLE_TAP
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val pressedCount = event.changes.count { it.pressed }
+                                if (pressedCount > maxPointerCount) {
+                                    maxPointerCount = pressedCount
+                                }
+                                if (event.changes.any { it.isConsumed }) {
+                                    event.changes.forEach { it.consume() }
+                                    result = GestureOutcome.CANCELLED
+                                    break
+                                }
+                                event.changes.forEach { it.consume() }
+                                if (pressedCount == 0) {
+                                    result = GestureOutcome.SINGLE_TAP
+                                    break
+                                }
+                                if (maxPointerCount >= 2) {
+                                    result = GestureOutcome.WAIT_MULTITOUCH
+                                    break
+                                }
+                            }
+                            result
                         }
-                        if (event.changes.any { it.isConsumed }) {
-                            anyCancelled = true
+                    } catch (_: PointerEventTimeoutCancellationException) {
+                        if (maxPointerCount == 1) {
+                            isPressed = false
+                            interactionSource.tryEmit(PressInteraction.Release(press))
+                            triggerOpenSettings()
+                            GestureOutcome.LONG_PRESS_SETTINGS
+                        } else {
+                            GestureOutcome.WAIT_MULTITOUCH
                         }
-                        event.changes.forEach { it.consume() }
-                        anyPressed = pressedCount > 0
                     }
 
-                    isPressed = false
-                    if (anyCancelled) {
-                        interactionSource.tryEmit(PressInteraction.Cancel(press))
-                    } else {
-                        interactionSource.tryEmit(PressInteraction.Release(press))
-                        if (maxPointerCount >= 2) {
-                            triggerReset()
-                        } else {
+                    when (outcome) {
+                        GestureOutcome.SINGLE_TAP -> {
+                            isPressed = false
+                            interactionSource.tryEmit(PressInteraction.Release(press))
                             triggerSingleTap()
+                        }
+
+                        GestureOutcome.CANCELLED -> {
+                            isPressed = false
+                            interactionSource.tryEmit(PressInteraction.Cancel(press))
+                        }
+
+                        GestureOutcome.LONG_PRESS_SETTINGS -> {
+                            // Drain remaining events until finger lifts so releasing doesn't trigger a tap.
+                            var anyPressed = true
+                            while (anyPressed) {
+                                val event = awaitPointerEvent()
+                                anyPressed = event.changes.any { it.pressed }
+                                event.changes.forEach { it.consume() }
+                            }
+                        }
+
+                        GestureOutcome.WAIT_MULTITOUCH -> {
+                            var anyPressed = true
+                            var anyCancelled = false
+                            while (anyPressed) {
+                                val event = awaitPointerEvent()
+                                val pressedCount = event.changes.count { it.pressed }
+                                if (pressedCount > maxPointerCount) {
+                                    maxPointerCount = pressedCount
+                                }
+                                if (event.changes.any { it.isConsumed }) {
+                                    anyCancelled = true
+                                }
+                                event.changes.forEach { it.consume() }
+                                anyPressed = pressedCount > 0
+                            }
+                            isPressed = false
+                            if (anyCancelled) {
+                                interactionSource.tryEmit(PressInteraction.Cancel(press))
+                            } else {
+                                interactionSource.tryEmit(PressInteraction.Release(press))
+                                triggerReset()
+                            }
                         }
                     }
                 }
@@ -220,12 +324,20 @@ fun StopwatchScreen(
                     triggerSingleTap()
                     true
                 }
-                customActions = listOf(
-                    CustomAccessibilityAction(label = resetActionLabel) {
-                        triggerReset()
-                        true
-                    },
-                )
+                onLongClick(label = openSettingsActionLabel) {
+                    triggerOpenSettings()
+                    true
+                }
+                customActions = buildList {
+                    if (isTwoFingerResetEnabled) {
+                        add(
+                            CustomAccessibilityAction(label = resetActionLabel) {
+                                triggerReset()
+                                true
+                            },
+                        )
+                    }
+                }
             },
         contentAlignment = Alignment.Center,
     ) {
@@ -276,8 +388,10 @@ private fun StopwatchScreenIdlePreview() {
         StopwatchScreen(
             phase = StopwatchPhase.IDLE,
             displayMillis = 0L,
+            isTwoFingerResetEnabled = true,
             onTap = {},
             onReset = {},
+            onOpenSettings = {},
         )
     }
 }
@@ -289,8 +403,10 @@ private fun StopwatchScreenRunningPreview() {
         StopwatchScreen(
             phase = StopwatchPhase.RUNNING,
             displayMillis = 12_345L,
+            isTwoFingerResetEnabled = true,
             onTap = {},
             onReset = {},
+            onOpenSettings = {},
         )
     }
 }

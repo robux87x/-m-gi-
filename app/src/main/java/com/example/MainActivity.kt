@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -12,7 +13,18 @@ import com.example.stopwatch.StopwatchViewModel
 import com.example.ui.theme.DemGioTheme
 
 class MainActivity : ComponentActivity() {
-    private val viewModel: StopwatchViewModel by viewModels()
+    private val prefs by lazy {
+        applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
+    private val viewModel: StopwatchViewModel by viewModels {
+        StopwatchViewModel.Factory(
+            initialTwoFingerResetEnabled = prefs.getBoolean(KEY_TWO_FINGER_RESET_ENABLED, true),
+            onPersistTwoFingerReset = { enabled ->
+                prefs.edit().putBoolean(KEY_TWO_FINGER_RESET_ENABLED, enabled).apply()
+            },
+        )
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -25,5 +37,10 @@ class MainActivity : ComponentActivity() {
                 StopwatchRoute(viewModel = viewModel)
             }
         }
+    }
+
+    companion object {
+        private const val PREFS_NAME = "stopwatch_prefs"
+        private const val KEY_TWO_FINGER_RESET_ENABLED = "two_finger_reset_enabled"
     }
 }

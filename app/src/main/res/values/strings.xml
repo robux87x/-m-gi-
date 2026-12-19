@@ -8,5 +8,13 @@
     <string name="action_stop">Dừng đếm giờ</string>
     <string name="action_restart">Đếm lại từ đầu</string>
     <string name="action_reset">Đưa về 0.000</string>
+    <string name="action_open_settings">Mở cài đặt</string>
     <string name="cd_stopwatch_status">Đồng hồ bấm giờ %1$s. %2$s</string>
+    <string name="settings_title">Cài đặt</string>
+    <string name="settings_back_cd">Quay lại đồng hồ</string>
+    <string name="settings_two_finger_reset_title">Chạm 2 ngón về 0.000</string>
+    <string name="settings_two_finger_reset_on">Đang bật — chạm hai ngón tay để đặt lại</string>
+    <string name="settings_two_finger_reset_off">Đang tắt</string>
+    <string name="settings_version_format">Phiên bản %1$s</string>
+    <string name="settings_author">by Hoàng Quang Đạo</string>
 </resources>
