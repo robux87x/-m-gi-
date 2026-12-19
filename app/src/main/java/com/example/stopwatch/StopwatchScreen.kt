@@ -80,6 +80,38 @@ fun StopwatchRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var displayMillis by remember { mutableLongStateOf(viewModel.currentElapsedMillis()) }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val audioPlayer = remember(context) { AuraAudioPlayer(context) }
+
+    var isAppInForeground by remember { mutableStateOf(true) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> isAppInForeground = true
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> isAppInForeground = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            audioPlayer.release()
+        }
+    }
+
+    val shouldPlayMusic = isAppInForeground &&
+        uiState.isAuraFarmingEnabled &&
+        uiState.phase == StopwatchPhase.RUNNING
+
+    LaunchedEffect(shouldPlayMusic, uiState.startTimeNanos) {
+        if (shouldPlayMusic) {
+            audioPlayer.playFromStart()
+        } else {
+            audioPlayer.stopAndRewind()
+        }
+    }
+
     val view = LocalView.current
     DisposableEffect(view, uiState.phase, uiState.isSettingsOpen) {
         view.keepScreenOn = !uiState.isSettingsOpen && uiState.phase == StopwatchPhase.RUNNING
@@ -123,6 +155,8 @@ fun StopwatchRoute(
             SettingsScreen(
                 isTwoFingerResetEnabled = uiState.isTwoFingerResetEnabled,
                 onToggleTwoFingerReset = viewModel::setTwoFingerResetEnabled,
+                isAuraFarmingEnabled = uiState.isAuraFarmingEnabled,
+                onToggleAuraFarming = viewModel::setAuraFarmingEnabled,
                 onBack = viewModel::closeSettings,
             )
         } else {

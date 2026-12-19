@@ -19,17 +19,23 @@ data class StopwatchUiState(
     val startTimeNanos: Long = 0L,
     val frozenElapsedMillis: Long = 0L,
     val isTwoFingerResetEnabled: Boolean = true,
+    val isAuraFarmingEnabled: Boolean = false,
     val isSettingsOpen: Boolean = false,
 )
 
 class StopwatchViewModel(
     private val clockNanos: () -> Long = { SystemClock.elapsedRealtimeNanos() },
     initialTwoFingerResetEnabled: Boolean = true,
+    initialAuraFarmingEnabled: Boolean = false,
     private val onPersistTwoFingerReset: (Boolean) -> Unit = {},
+    private val onPersistAuraFarming: (Boolean) -> Unit = {},
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
-        StopwatchUiState(isTwoFingerResetEnabled = initialTwoFingerResetEnabled),
+        StopwatchUiState(
+            isTwoFingerResetEnabled = initialTwoFingerResetEnabled,
+            isAuraFarmingEnabled = initialAuraFarmingEnabled,
+        ),
     )
     val uiState: StateFlow<StopwatchUiState> = _uiState.asStateFlow()
 
@@ -91,6 +97,11 @@ class StopwatchViewModel(
         onPersistTwoFingerReset(enabled)
     }
 
+    fun setAuraFarmingEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(isAuraFarmingEnabled = enabled) }
+        onPersistAuraFarming(enabled)
+    }
+
     fun currentElapsedMillis(): Long {
         val snapshot = _uiState.value
         return when (snapshot.phase) {
@@ -102,13 +113,17 @@ class StopwatchViewModel(
 
     class Factory(
         private val initialTwoFingerResetEnabled: Boolean,
+        private val initialAuraFarmingEnabled: Boolean,
         private val onPersistTwoFingerReset: (Boolean) -> Unit,
+        private val onPersistAuraFarming: (Boolean) -> Unit,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return StopwatchViewModel(
                 initialTwoFingerResetEnabled = initialTwoFingerResetEnabled,
+                initialAuraFarmingEnabled = initialAuraFarmingEnabled,
                 onPersistTwoFingerReset = onPersistTwoFingerReset,
+                onPersistAuraFarming = onPersistAuraFarming,
             ) as T
         }
     }

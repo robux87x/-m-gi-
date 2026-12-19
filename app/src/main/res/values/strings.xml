@@ -15,6 +15,8 @@
     <string name="settings_two_finger_reset_title">Chạm 2 ngón về 0.000</string>
     <string name="settings_two_finger_reset_on">Đang bật — chạm hai ngón tay để đặt lại</string>
     <string name="settings_two_finger_reset_off">Đang tắt</string>
+    <string name="settings_aura_farming_title">Bá khí tràn trề</string>
+    <string name="settings_aura_farming_desc">aura farming</string>
     <string name="settings_version_format">Phiên bản %1$s</string>
     <string name="settings_author">by Hoàng Quang Đạo</string>
 </resources>

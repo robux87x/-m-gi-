@@ -20,8 +20,12 @@ class MainActivity : ComponentActivity() {
     private val viewModel: StopwatchViewModel by viewModels {
         StopwatchViewModel.Factory(
             initialTwoFingerResetEnabled = prefs.getBoolean(KEY_TWO_FINGER_RESET_ENABLED, true),
+            initialAuraFarmingEnabled = prefs.getBoolean(KEY_AURA_FARMING_ENABLED, false),
             onPersistTwoFingerReset = { enabled ->
                 prefs.edit().putBoolean(KEY_TWO_FINGER_RESET_ENABLED, enabled).apply()
+            },
+            onPersistAuraFarming = { enabled ->
+                prefs.edit().putBoolean(KEY_AURA_FARMING_ENABLED, enabled).apply()
             },
         )
     }
@@ -42,5 +46,6 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val PREFS_NAME = "stopwatch_prefs"
         private const val KEY_TWO_FINGER_RESET_ENABLED = "two_finger_reset_enabled"
+        private const val KEY_AURA_FARMING_ENABLED = "aura_farming_enabled"
     }
 }

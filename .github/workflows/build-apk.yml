@@ -99,7 +99,7 @@ jobs:
         shell: bash
         run: |
           VERSION=$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
-          VERSION="${VERSION:-1.3}"
+          VERSION="${VERSION:-1.4}"
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
           cp app/build/outputs/apk/debug/app-debug.apk "dem-gio-v${VERSION}.apk"
 

@@ -100,6 +100,24 @@ class StopwatchViewModelTest {
     }
 
     @Test
+    fun auraFarming_defaultsToOffAndPersistsToggle() {
+        var persistedAura: Boolean? = null
+        val vm = StopwatchViewModel(
+            clockNanos = { fakeNanos },
+            onPersistAuraFarming = { persistedAura = it },
+        )
+
+        assertEquals(false, vm.uiState.value.isAuraFarmingEnabled)
+        vm.setAuraFarmingEnabled(true)
+        assertEquals(true, vm.uiState.value.isAuraFarmingEnabled)
+        assertEquals(true, persistedAura)
+
+        vm.setAuraFarmingEnabled(false)
+        assertEquals(false, vm.uiState.value.isAuraFarmingEnabled)
+        assertEquals(false, persistedAura)
+    }
+
+    @Test
     fun formatter_formatsSubMinuteMinuteAndHourCorrectly() {
         assertEquals("0.000", StopwatchFormatter.formatElapsedMillis(0L))
         assertEquals("0.000", StopwatchFormatter.formatElapsedMillis(-100L))

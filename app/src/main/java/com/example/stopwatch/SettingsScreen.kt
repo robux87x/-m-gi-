@@ -51,6 +51,8 @@ import com.example.ui.theme.SubtleDivider
 fun SettingsScreen(
     isTwoFingerResetEnabled: Boolean,
     onToggleTwoFingerReset: (Boolean) -> Unit,
+    isAuraFarmingEnabled: Boolean,
+    onToggleAuraFarming: (Boolean) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     versionName: String = BuildConfig.VERSION_NAME,
@@ -102,58 +104,34 @@ fun SettingsScreen(
 
             HorizontalDivider(color = SubtleDivider, thickness = 1.dp)
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .heightIn(min = 72.dp)
-                    .clickable(role = Role.Switch) {
-                        onToggleTwoFingerReset(!isTwoFingerResetEnabled)
-                    }
-                    .padding(horizontal = 12.dp, vertical = 14.dp)
-                    .testTag("settings_two_finger_row"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.settings_two_finger_reset_title),
-                        color = PureWhite,
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                    )
-                    Text(
-                        text = if (isTwoFingerResetEnabled) {
-                            stringResource(R.string.settings_two_finger_reset_on)
-                        } else {
-                            stringResource(R.string.settings_two_finger_reset_off)
-                        },
-                        color = MutedWhite,
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                        ),
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
+            SettingsToggleRow(
+                title = stringResource(R.string.settings_two_finger_reset_title),
+                description = if (isTwoFingerResetEnabled) {
+                    stringResource(R.string.settings_two_finger_reset_on)
+                } else {
+                    stringResource(R.string.settings_two_finger_reset_off)
+                },
+                checked = isTwoFingerResetEnabled,
+                onCheckedChange = onToggleTwoFingerReset,
+                rowTestTag = "settings_two_finger_row",
+                switchTestTag = "settings_two_finger_switch",
+                modifier = Modifier.padding(top = 12.dp),
+            )
 
-                Switch(
-                    checked = isTwoFingerResetEnabled,
-                    onCheckedChange = onToggleTwoFingerReset,
-                    modifier = Modifier.testTag("settings_two_finger_switch"),
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = PureBlack,
-                        checkedTrackColor = PureWhite,
-                        checkedBorderColor = PureWhite,
-                        uncheckedThumbColor = PureWhite,
-                        uncheckedTrackColor = DarkTrack,
-                        uncheckedBorderColor = DarkOutline,
-                    ),
-                )
-            }
+            HorizontalDivider(
+                color = SubtleDivider,
+                thickness = 1.dp,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+
+            SettingsToggleRow(
+                title = stringResource(R.string.settings_aura_farming_title),
+                description = stringResource(R.string.settings_aura_farming_desc),
+                checked = isAuraFarmingEnabled,
+                onCheckedChange = onToggleAuraFarming,
+                rowTestTag = "settings_aura_farming_row",
+                switchTestTag = "settings_aura_farming_switch",
+            )
 
             Spacer(modifier = Modifier.weight(1f))
 
@@ -192,6 +170,65 @@ fun SettingsScreen(
     }
 }
 
+@Composable
+private fun SettingsToggleRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    rowTestTag: String,
+    switchTestTag: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .heightIn(min = 72.dp)
+            .clickable(role = Role.Switch) {
+                onCheckedChange(!checked)
+            }
+            .padding(horizontal = 12.dp, vertical = 14.dp)
+            .testTag(rowTestTag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = PureWhite,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+            )
+            Text(
+                text = description,
+                color = MutedWhite,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                ),
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.testTag(switchTestTag),
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = PureBlack,
+                checkedTrackColor = PureWhite,
+                checkedBorderColor = PureWhite,
+                uncheckedThumbColor = PureWhite,
+                uncheckedTrackColor = DarkTrack,
+                uncheckedBorderColor = DarkOutline,
+            ),
+        )
+    }
+}
+
 @Preview(showBackground = true, backgroundColor = 0xFF000000)
 @Composable
 private fun SettingsScreenPreview() {
@@ -199,8 +236,10 @@ private fun SettingsScreenPreview() {
         SettingsScreen(
             isTwoFingerResetEnabled = true,
             onToggleTwoFingerReset = {},
+            isAuraFarmingEnabled = false,
+            onToggleAuraFarming = {},
             onBack = {},
-            versionName = "1.3",
+            versionName = "1.4",
         )
     }
 }
