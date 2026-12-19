@@ -44,6 +44,30 @@ class StopwatchViewModelTest {
     }
 
     @Test
+    fun reset_returnsToIdleZeroFromRunningAndStopped() {
+        val vm = createViewModel()
+
+        // Reset while running
+        vm.onTap()
+        fakeNanos += 2_345_000_000L
+        assertEquals(2_345L, vm.currentElapsedMillis())
+        vm.onReset()
+        assertEquals(StopwatchPhase.IDLE, vm.uiState.value.phase)
+        assertEquals(0L, vm.currentElapsedMillis())
+        assertEquals("0.000", StopwatchFormatter.formatElapsedMillis(vm.currentElapsedMillis()))
+
+        // Reset while stopped
+        vm.onTap()
+        fakeNanos += 987_000_000L
+        vm.onTap()
+        assertEquals(StopwatchPhase.STOPPED, vm.uiState.value.phase)
+        vm.onReset()
+        assertEquals(StopwatchPhase.IDLE, vm.uiState.value.phase)
+        assertEquals(0L, vm.currentElapsedMillis())
+        assertEquals("0.000", StopwatchFormatter.formatElapsedMillis(vm.currentElapsedMillis()))
+    }
+
+    @Test
     fun formatter_formatsSubMinuteMinuteAndHourCorrectly() {
         assertEquals("0.000", StopwatchFormatter.formatElapsedMillis(0L))
         assertEquals("0.000", StopwatchFormatter.formatElapsedMillis(-100L))

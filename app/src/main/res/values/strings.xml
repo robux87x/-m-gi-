@@ -7,5 +7,6 @@
     <string name="action_start">Bắt đầu đếm giờ</string>
     <string name="action_stop">Dừng đếm giờ</string>
     <string name="action_restart">Đếm lại từ đầu</string>
+    <string name="action_reset">Đưa về 0.000</string>
     <string name="cd_stopwatch_status">Đồng hồ bấm giờ %1$s. %2$s</string>
 </resources>

@@ -96,13 +96,18 @@ jobs:
           fi
 
       - name: Prepare APK file
-        run: cp app/build/outputs/apk/debug/app-debug.apk dem-gio.apk
+        shell: bash
+        run: |
+          VERSION=$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          VERSION="${VERSION:-1.1}"
+          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+          cp app/build/outputs/apk/debug/app-debug.apk "dem-gio-v${VERSION}.apk"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dem-gio-apk
-          path: dem-gio.apk
+          name: dem-gio-v${{ env.APP_VERSION }}
+          path: dem-gio-v${{ env.APP_VERSION }}.apk
           retention-days: 30
 
       - name: Publish direct APK download on Releases
@@ -110,10 +115,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view latest >/dev/null 2>&1; then
-            gh release upload latest dem-gio.apk --clobber
+          TAG="v${APP_VERSION}"
+          APK_FILE="dem-gio-v${APP_VERSION}.apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_FILE" --clobber
           else
-            gh release create latest dem-gio.apk \
-              --title "Đếm Giờ (APK mới nhất)" \
-              --notes "Chạm vào file **dem-gio.apk** bên dưới để tải và cài đặt trực tiếp lên điện thoại Android."
+            gh release create "$TAG" "$APK_FILE" \
+              --title "Đếm Giờ ${TAG}" \
+              --notes "Chạm vào file **${APK_FILE}** bên dưới để tải và cài đặt trực tiếp lên điện thoại Android."
           fi

@@ -60,6 +60,14 @@ class StopwatchViewModel(
         }
     }
 
+    fun onReset() {
+        _uiState.value = StopwatchUiState(
+            phase = StopwatchPhase.IDLE,
+            startTimeNanos = 0L,
+            frozenElapsedMillis = 0L,
+        )
+    }
+
     fun currentElapsedMillis(): Long {
         val snapshot = _uiState.value
         return when (snapshot.phase) {
