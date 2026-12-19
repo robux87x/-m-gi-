@@ -1,0 +1,6 @@
+{
+  "name": "Đếm Giờ",
+  "description": "Ứng dụng bấm giờ tối giản nền đen chữ trắng: chạm một lần để chạy, chạm lần nữa để dừng, chạm thêm một lần để đếm lại từ đầu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

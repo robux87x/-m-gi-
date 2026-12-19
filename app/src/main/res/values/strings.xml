@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Đếm Giờ</string>
+    <string name="stopwatch_initial_display">0.000</string>
+    <string name="state_idle">Sẵn sàng</string>
+    <string name="state_running">Đang chạy</string>
+    <string name="state_stopped">Đã dừng</string>
+    <string name="action_start">Bắt đầu đếm giờ</string>
+    <string name="action_stop">Dừng đếm giờ</string>
+    <string name="action_restart">Đếm lại từ đầu</string>
+    <string name="cd_stopwatch_status">Đồng hồ bấm giờ %1$s. %2$s</string>
+</resources>
