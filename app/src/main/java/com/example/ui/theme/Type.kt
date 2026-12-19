@@ -14,9 +14,15 @@ val JetBrainsMonoFontFamily = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Bold),
 )
 
-val StopwatchTypography = Typography(
+val InterFontFamily = FontFamily(
+    Font(R.font.inter, FontWeight.Normal),
+    Font(R.font.inter, FontWeight.Medium),
+    Font(R.font.inter, FontWeight.Bold),
+)
+
+fun createStopwatchTypography(fontFamily: FontFamily): Typography = Typography(
     displayLarge = TextStyle(
-        fontFamily = JetBrainsMonoFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 84.sp,
         lineHeight = 92.sp,
@@ -24,7 +30,7 @@ val StopwatchTypography = Typography(
         fontFeatureSettings = "tnum",
     ),
     bodyLarge = TextStyle(
-        fontFamily = JetBrainsMonoFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         lineHeight = 24.sp,

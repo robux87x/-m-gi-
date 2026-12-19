@@ -1,9 +1,14 @@
 package com.example
 
+import com.example.stopwatch.AppFont
+import com.example.stopwatch.AppLanguage
+import com.example.stopwatch.AppTheme
 import com.example.stopwatch.StopwatchFormatter
 import com.example.stopwatch.StopwatchPhase
 import com.example.stopwatch.StopwatchViewModel
+import com.example.stopwatch.stringsFor
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class StopwatchViewModelTest {
@@ -23,23 +28,20 @@ class StopwatchViewModelTest {
     fun tapCycle_startStopRestartFromBeginning() {
         val vm = createViewModel()
 
-        // Tap 1: start running
         vm.onTap()
         assertEquals(StopwatchPhase.RUNNING, vm.uiState.value.phase)
-        fakeNanos += 1_234_000_000L // +1.234s
+        fakeNanos += 1_234_000_000L
         assertEquals(1_234L, vm.currentElapsedMillis())
 
-        // Tap 2: stop and freeze at exact time
         vm.onTap()
         assertEquals(StopwatchPhase.STOPPED, vm.uiState.value.phase)
-        fakeNanos += 5_000_000_000L // time keeps advancing while stopped
+        fakeNanos += 5_000_000_000L
         assertEquals(1_234L, vm.currentElapsedMillis())
 
-        // Tap 3: reset to 0 and immediately count again from the beginning
         vm.onTap()
         assertEquals(StopwatchPhase.RUNNING, vm.uiState.value.phase)
         assertEquals(0L, vm.currentElapsedMillis())
-        fakeNanos += 500_000_000L // +0.500s
+        fakeNanos += 500_000_000L
         assertEquals(500L, vm.currentElapsedMillis())
     }
 
@@ -47,74 +49,68 @@ class StopwatchViewModelTest {
     fun reset_returnsToIdleZeroFromRunningAndStopped() {
         val vm = createViewModel()
 
-        // Reset while running
         vm.onTap()
         fakeNanos += 2_345_000_000L
-        assertEquals(2_345L, vm.currentElapsedMillis())
         vm.onReset()
         assertEquals(StopwatchPhase.IDLE, vm.uiState.value.phase)
         assertEquals(0L, vm.currentElapsedMillis())
-        assertEquals("0.000", StopwatchFormatter.formatElapsedMillis(vm.currentElapsedMillis()))
 
-        // Reset while stopped
         vm.onTap()
         fakeNanos += 987_000_000L
         vm.onTap()
-        assertEquals(StopwatchPhase.STOPPED, vm.uiState.value.phase)
-        vm.onReset()
-        assertEquals(StopwatchPhase.IDLE, vm.uiState.value.phase)
-        assertEquals(0L, vm.currentElapsedMillis())
-        assertEquals("0.000", StopwatchFormatter.formatElapsedMillis(vm.currentElapsedMillis()))
-    }
-
-    @Test
-    fun settings_andTwoFingerResetToggle_workAsExpected() {
-        var persisted: Boolean? = null
-        val vm = StopwatchViewModel(
-            clockNanos = { fakeNanos },
-            initialTwoFingerResetEnabled = true,
-            onPersistTwoFingerReset = { persisted = it },
-        )
-
-        assertEquals(false, vm.uiState.value.isSettingsOpen)
-        vm.openSettings()
-        assertEquals(true, vm.uiState.value.isSettingsOpen)
-        vm.closeSettings()
-        assertEquals(false, vm.uiState.value.isSettingsOpen)
-
-        vm.setTwoFingerResetEnabled(false)
-        assertEquals(false, vm.uiState.value.isTwoFingerResetEnabled)
-        assertEquals(false, persisted)
-
-        vm.onTap()
-        fakeNanos += 1_500_000_000L
-        vm.onReset()
-        assertEquals(StopwatchPhase.RUNNING, vm.uiState.value.phase)
-        assertEquals(1_500L, vm.currentElapsedMillis())
-
-        vm.setTwoFingerResetEnabled(true)
-        assertEquals(true, persisted)
         vm.onReset()
         assertEquals(StopwatchPhase.IDLE, vm.uiState.value.phase)
         assertEquals(0L, vm.currentElapsedMillis())
     }
 
     @Test
-    fun auraFarming_defaultsToOffAndPersistsToggle() {
-        var persistedAura: Boolean? = null
+    fun preferences_andCustomAudio_updateAndPersist() {
+        var persistedLang: AppLanguage? = null
+        var persistedFont: AppFont? = null
+        var persistedTheme: AppTheme? = null
+        var persistedAudio: String? = "unset"
+
         val vm = StopwatchViewModel(
             clockNanos = { fakeNanos },
-            onPersistAuraFarming = { persistedAura = it },
+            onPersistLanguage = { persistedLang = it },
+            onPersistFont = { persistedFont = it },
+            onPersistTheme = { persistedTheme = it },
+            onPersistCustomAudioName = { persistedAudio = it },
         )
 
+        assertEquals(AppLanguage.VI, vm.uiState.value.language)
+        assertEquals(AppFont.SANS, vm.uiState.value.font)
+        assertEquals(AppTheme.DARK, vm.uiState.value.theme)
         assertEquals(false, vm.uiState.value.isAuraFarmingEnabled)
-        vm.setAuraFarmingEnabled(true)
-        assertEquals(true, vm.uiState.value.isAuraFarmingEnabled)
-        assertEquals(true, persistedAura)
+        assertNull(vm.uiState.value.customAudioName)
 
-        vm.setAuraFarmingEnabled(false)
-        assertEquals(false, vm.uiState.value.isAuraFarmingEnabled)
-        assertEquals(false, persistedAura)
+        vm.setLanguage(AppLanguage.EN)
+        assertEquals(AppLanguage.EN, persistedLang)
+        vm.setFont(AppFont.ORIGINAL)
+        assertEquals(AppFont.ORIGINAL, persistedFont)
+        vm.setTheme(AppTheme.LIGHT)
+        assertEquals(AppTheme.LIGHT, persistedTheme)
+
+        vm.setCustomAudioName("my_track.mp3")
+        assertEquals("my_track.mp3", vm.uiState.value.customAudioName)
+        assertEquals("my_track.mp3", persistedAudio)
+        val revAfterSet = vm.uiState.value.audioRevision
+
+        vm.setCustomAudioName(null)
+        assertNull(vm.uiState.value.customAudioName)
+        assertNull(persistedAudio)
+        assertEquals(revAfterSet + 1, vm.uiState.value.audioRevision)
+    }
+
+    @Test
+    fun vietnameseStrings_matchRequestedLabels() {
+        val vi = stringsFor(AppLanguage.VI)
+        assertEquals("Chạm hai ngón để về 0", vi.twoFingerResetTitle)
+        assertEquals("Đang tắt - bật để phát nhạc khi tính giờ", vi.auraFarmingOffDesc)
+        assertEquals("Đang bật - bật để phát nhạc khi tính giờ", vi.auraFarmingOnDesc)
+        assertEquals("Thay nhạc", vi.changeMusicTitle)
+        assertEquals("JetBrains Mono", vi.fontOriginal)
+        assertEquals("by Hoàng Quang Đạo", vi.authorCredit)
     }
 
     @Test

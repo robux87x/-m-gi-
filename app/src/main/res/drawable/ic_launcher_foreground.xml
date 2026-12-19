@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/ic_stopwatch_launcher_1797684488535"
+        android:drawable="@drawable/ic_custom_cube_launcher"
         android:gravity="center" />
 </layer-list>

@@ -20,6 +20,11 @@ data class StopwatchUiState(
     val frozenElapsedMillis: Long = 0L,
     val isTwoFingerResetEnabled: Boolean = true,
     val isAuraFarmingEnabled: Boolean = false,
+    val customAudioName: String? = null,
+    val audioRevision: Int = 0,
+    val language: AppLanguage = AppLanguage.VI,
+    val font: AppFont = AppFont.SANS,
+    val theme: AppTheme = AppTheme.DARK,
     val isSettingsOpen: Boolean = false,
 )
 
@@ -27,24 +32,30 @@ class StopwatchViewModel(
     private val clockNanos: () -> Long = { SystemClock.elapsedRealtimeNanos() },
     initialTwoFingerResetEnabled: Boolean = true,
     initialAuraFarmingEnabled: Boolean = false,
+    initialCustomAudioName: String? = null,
+    initialLanguage: AppLanguage = AppLanguage.VI,
+    initialFont: AppFont = AppFont.SANS,
+    initialTheme: AppTheme = AppTheme.DARK,
     private val onPersistTwoFingerReset: (Boolean) -> Unit = {},
     private val onPersistAuraFarming: (Boolean) -> Unit = {},
+    private val onPersistCustomAudioName: (String?) -> Unit = {},
+    private val onPersistLanguage: (AppLanguage) -> Unit = {},
+    private val onPersistFont: (AppFont) -> Unit = {},
+    private val onPersistTheme: (AppTheme) -> Unit = {},
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
         StopwatchUiState(
             isTwoFingerResetEnabled = initialTwoFingerResetEnabled,
             isAuraFarmingEnabled = initialAuraFarmingEnabled,
+            customAudioName = initialCustomAudioName,
+            language = initialLanguage,
+            font = initialFont,
+            theme = initialTheme,
         ),
     )
     val uiState: StateFlow<StopwatchUiState> = _uiState.asStateFlow()
 
-    /**
-     * Single-tap cycle:
-     * IDLE (0.000) -> RUNNING (counts continuously)
-     * RUNNING -> STOPPED (freezes current time)
-     * STOPPED -> RUNNING (resets to 0.000 and immediately counts from the beginning)
-     */
     fun onTap() {
         val nowNanos = clockNanos()
         _uiState.update { current ->
@@ -102,6 +113,31 @@ class StopwatchViewModel(
         onPersistAuraFarming(enabled)
     }
 
+    fun setCustomAudioName(name: String?) {
+        _uiState.update {
+            it.copy(
+                customAudioName = name,
+                audioRevision = it.audioRevision + 1,
+            )
+        }
+        onPersistCustomAudioName(name)
+    }
+
+    fun setLanguage(language: AppLanguage) {
+        _uiState.update { it.copy(language = language) }
+        onPersistLanguage(language)
+    }
+
+    fun setFont(font: AppFont) {
+        _uiState.update { it.copy(font = font) }
+        onPersistFont(font)
+    }
+
+    fun setTheme(theme: AppTheme) {
+        _uiState.update { it.copy(theme = theme) }
+        onPersistTheme(theme)
+    }
+
     fun currentElapsedMillis(): Long {
         val snapshot = _uiState.value
         return when (snapshot.phase) {
@@ -114,16 +150,32 @@ class StopwatchViewModel(
     class Factory(
         private val initialTwoFingerResetEnabled: Boolean,
         private val initialAuraFarmingEnabled: Boolean,
+        private val initialCustomAudioName: String?,
+        private val initialLanguage: AppLanguage,
+        private val initialFont: AppFont,
+        private val initialTheme: AppTheme,
         private val onPersistTwoFingerReset: (Boolean) -> Unit,
         private val onPersistAuraFarming: (Boolean) -> Unit,
+        private val onPersistCustomAudioName: (String?) -> Unit,
+        private val onPersistLanguage: (AppLanguage) -> Unit,
+        private val onPersistFont: (AppFont) -> Unit,
+        private val onPersistTheme: (AppTheme) -> Unit,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return StopwatchViewModel(
                 initialTwoFingerResetEnabled = initialTwoFingerResetEnabled,
                 initialAuraFarmingEnabled = initialAuraFarmingEnabled,
+                initialCustomAudioName = initialCustomAudioName,
+                initialLanguage = initialLanguage,
+                initialFont = initialFont,
+                initialTheme = initialTheme,
                 onPersistTwoFingerReset = onPersistTwoFingerReset,
                 onPersistAuraFarming = onPersistAuraFarming,
+                onPersistCustomAudioName = onPersistCustomAudioName,
+                onPersistLanguage = onPersistLanguage,
+                onPersistFont = onPersistFont,
+                onPersistTheme = onPersistTheme,
             ) as T
         }
     }

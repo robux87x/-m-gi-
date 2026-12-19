@@ -1,22 +1,32 @@
 package com.example.stopwatch
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,42 +37,44 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.R
-import com.example.ui.theme.DarkOutline
-import com.example.ui.theme.DarkTrack
 import com.example.ui.theme.DemGioTheme
-import com.example.ui.theme.MutedWhite
-import com.example.ui.theme.PureBlack
-import com.example.ui.theme.PureWhite
-import com.example.ui.theme.SubtleDivider
 
 @Composable
 fun SettingsScreen(
-    isTwoFingerResetEnabled: Boolean,
+    uiState: StopwatchUiState,
+    strings: AppStrings,
     onToggleTwoFingerReset: (Boolean) -> Unit,
-    isAuraFarmingEnabled: Boolean,
     onToggleAuraFarming: (Boolean) -> Unit,
+    onPickCustomMusic: () -> Unit,
+    onDeleteCustomMusic: () -> Unit,
+    onSelectLanguage: (AppLanguage) -> Unit,
+    onSelectFont: (AppFont) -> Unit,
+    onSelectTheme: (AppTheme) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     versionName: String = BuildConfig.VERSION_NAME,
 ) {
     BackHandler(onBack = onBack)
 
+    val colors = MaterialTheme.colorScheme
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(colors.background)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .testTag("settings_screen"),
@@ -72,7 +84,8 @@ fun SettingsScreen(
             modifier = Modifier
                 .weight(1f)
                 .widthIn(max = 600.dp)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
         ) {
             Row(
                 modifier = Modifier
@@ -86,14 +99,14 @@ fun SettingsScreen(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_arrow_back),
-                        contentDescription = stringResource(R.string.settings_back_cd),
-                        tint = PureWhite,
+                        contentDescription = strings.settingsBackCd,
+                        tint = colors.onBackground,
                         modifier = Modifier.size(24.dp),
                     )
                 }
                 Text(
-                    text = stringResource(R.string.settings_title),
-                    color = PureWhite,
+                    text = strings.settingsTitle,
+                    color = colors.onBackground,
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Medium,
@@ -102,50 +115,105 @@ fun SettingsScreen(
                 )
             }
 
-            HorizontalDivider(color = SubtleDivider, thickness = 1.dp)
+            HorizontalDivider(color = colors.outlineVariant, thickness = 1.dp)
 
             SettingsToggleRow(
-                title = stringResource(R.string.settings_two_finger_reset_title),
-                description = if (isTwoFingerResetEnabled) {
-                    stringResource(R.string.settings_two_finger_reset_on)
+                title = strings.twoFingerResetTitle,
+                description = if (uiState.isTwoFingerResetEnabled) {
+                    strings.twoFingerResetOnDesc
                 } else {
-                    stringResource(R.string.settings_two_finger_reset_off)
+                    strings.twoFingerResetOffDesc
                 },
-                checked = isTwoFingerResetEnabled,
+                checked = uiState.isTwoFingerResetEnabled,
                 onCheckedChange = onToggleTwoFingerReset,
                 rowTestTag = "settings_two_finger_row",
                 switchTestTag = "settings_two_finger_switch",
                 modifier = Modifier.padding(top = 12.dp),
             )
 
-            HorizontalDivider(
-                color = SubtleDivider,
-                thickness = 1.dp,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-            )
+            SettingsDivider()
 
             SettingsToggleRow(
-                title = stringResource(R.string.settings_aura_farming_title),
-                description = stringResource(R.string.settings_aura_farming_desc),
-                checked = isAuraFarmingEnabled,
+                title = strings.auraFarmingTitle,
+                description = if (uiState.isAuraFarmingEnabled) {
+                    strings.auraFarmingOnDesc
+                } else {
+                    strings.auraFarmingOffDesc
+                },
+                checked = uiState.isAuraFarmingEnabled,
                 onCheckedChange = onToggleAuraFarming,
                 rowTestTag = "settings_aura_farming_row",
                 switchTestTag = "settings_aura_farming_switch",
             )
 
+            AnimatedVisibility(
+                visible = uiState.isAuraFarmingEnabled,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                CustomMusicSubRow(
+                    title = strings.changeMusicTitle,
+                    subtitle = uiState.customAudioName ?: strings.defaultMusicLabel,
+                    hasCustomMusic = uiState.customAudioName != null,
+                    deleteCd = strings.deleteMusicCd,
+                    onPickMusic = onPickCustomMusic,
+                    onDeleteMusic = onDeleteCustomMusic,
+                )
+            }
+
+            SettingsDivider()
+
+            SettingsOptionRow(
+                title = strings.languageTitle,
+                options = listOf(
+                    AppLanguage.VI to strings.languageVi,
+                    AppLanguage.EN to strings.languageEn,
+                ),
+                selected = uiState.language,
+                onSelect = onSelectLanguage,
+                rowTestTag = "settings_language_row",
+            )
+
+            SettingsDivider()
+
+            SettingsOptionRow(
+                title = strings.fontTitle,
+                options = listOf(
+                    AppFont.SANS to strings.fontSans,
+                    AppFont.ORIGINAL to strings.fontOriginal,
+                ),
+                selected = uiState.font,
+                onSelect = onSelectFont,
+                rowTestTag = "settings_font_row",
+            )
+
+            SettingsDivider()
+
+            SettingsOptionRow(
+                title = strings.themeTitle,
+                options = listOf(
+                    AppTheme.DARK to strings.themeDark,
+                    AppTheme.LIGHT to strings.themeLight,
+                ),
+                selected = uiState.theme,
+                onSelect = onSelectTheme,
+                rowTestTag = "settings_theme_row",
+            )
+
             Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.height(24.dp))
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 20.dp)
+                    .padding(vertical = 16.dp)
                     .testTag("settings_footer"),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    text = stringResource(R.string.settings_version_format, versionName),
-                    color = MutedWhite,
+                    text = String.format(strings.versionFormat, versionName),
+                    color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
@@ -155,8 +223,8 @@ fun SettingsScreen(
                     modifier = Modifier.testTag("settings_version_text"),
                 )
                 Text(
-                    text = stringResource(R.string.settings_author),
-                    color = MutedWhite,
+                    text = strings.authorCredit,
+                    color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
@@ -171,6 +239,89 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun SettingsDivider() {
+    HorizontalDivider(
+        color = MaterialTheme.colorScheme.outlineVariant,
+        thickness = 1.dp,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+    )
+}
+
+@Composable
+private fun CustomMusicSubRow(
+    title: String,
+    subtitle: String,
+    hasCustomMusic: Boolean,
+    deleteCd: String,
+    onPickMusic: () -> Unit,
+    onDeleteMusic: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 24.dp, end = 4.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(10.dp))
+                .background(colors.surfaceVariant)
+                .heightIn(min = 52.dp)
+                .clickable(role = Role.Button, onClick = onPickMusic)
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .testTag("settings_change_music_button"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_music_note),
+                contentDescription = null,
+                tint = colors.onBackground,
+                modifier = Modifier.size(20.dp),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    color = colors.onBackground,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                )
+                Text(
+                    text = subtitle,
+                    color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        IconButton(
+            onClick = onDeleteMusic,
+            enabled = hasCustomMusic,
+            modifier = Modifier
+                .alpha(if (hasCustomMusic) 1f else 0.35f)
+                .testTag("settings_delete_music_button"),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_delete),
+                contentDescription = deleteCd,
+                tint = colors.onBackground,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+@Composable
 private fun SettingsToggleRow(
     title: String,
     description: String,
@@ -180,6 +331,7 @@ private fun SettingsToggleRow(
     switchTestTag: String,
     modifier: Modifier = Modifier,
 ) {
+    val colors = MaterialTheme.colorScheme
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -196,7 +348,7 @@ private fun SettingsToggleRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                color = PureWhite,
+                color = colors.onBackground,
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Medium,
@@ -204,7 +356,7 @@ private fun SettingsToggleRow(
             )
             Text(
                 text = description,
-                color = MutedWhite,
+                color = colors.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
@@ -218,28 +370,96 @@ private fun SettingsToggleRow(
             onCheckedChange = onCheckedChange,
             modifier = Modifier.testTag(switchTestTag),
             colors = SwitchDefaults.colors(
-                checkedThumbColor = PureBlack,
-                checkedTrackColor = PureWhite,
-                checkedBorderColor = PureWhite,
-                uncheckedThumbColor = PureWhite,
-                uncheckedTrackColor = DarkTrack,
-                uncheckedBorderColor = DarkOutline,
+                checkedThumbColor = colors.background,
+                checkedTrackColor = colors.onBackground,
+                checkedBorderColor = colors.onBackground,
+                uncheckedThumbColor = colors.onBackground,
+                uncheckedTrackColor = colors.surfaceVariant,
+                uncheckedBorderColor = colors.outline,
             ),
         )
     }
 }
 
+@Composable
+private fun <T> SettingsOptionRow(
+    title: String,
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    rowTestTag: String,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 14.dp)
+            .testTag(rowTestTag),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = title,
+            color = colors.onBackground,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+            ),
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .border(1.dp, colors.outlineVariant, RoundedCornerShape(12.dp))
+                .background(colors.surfaceVariant)
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            options.forEach { (value, label) ->
+                val isSelected = value == selected
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(if (isSelected) colors.onBackground else colors.surfaceVariant)
+                        .clickable(role = Role.RadioButton) { onSelect(value) }
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .testTag("${rowTestTag}_${label.lowercase()}"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        color = if (isSelected) colors.background else colors.onBackground,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontSize = 14.sp,
+                            fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Preview(showBackground = true, backgroundColor = 0xFF000000)
 @Composable
-private fun SettingsScreenPreview() {
-    DemGioTheme {
+private fun SettingsScreenDarkPreview() {
+    DemGioTheme(appTheme = AppTheme.DARK, appFont = AppFont.SANS) {
         SettingsScreen(
-            isTwoFingerResetEnabled = true,
+            uiState = StopwatchUiState(isAuraFarmingEnabled = true),
+            strings = stringsFor(AppLanguage.VI),
             onToggleTwoFingerReset = {},
-            isAuraFarmingEnabled = false,
             onToggleAuraFarming = {},
+            onPickCustomMusic = {},
+            onDeleteCustomMusic = {},
+            onSelectLanguage = {},
+            onSelectFont = {},
+            onSelectTheme = {},
             onBack = {},
-            versionName = "1.4",
+            versionName = "1.5",
         )
     }
 }
