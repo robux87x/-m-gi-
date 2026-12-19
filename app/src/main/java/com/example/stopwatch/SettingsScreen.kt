@@ -19,12 +19,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -39,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -57,12 +60,12 @@ fun SettingsScreen(
     uiState: StopwatchUiState,
     strings: AppStrings,
     onToggleTwoFingerReset: (Boolean) -> Unit,
+    onToggleVibration: (Boolean) -> Unit,
     onToggleAuraFarming: (Boolean) -> Unit,
     onPickCustomMusic: () -> Unit,
     onDeleteCustomMusic: () -> Unit,
+    onOpenCustomize: () -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit,
-    onSelectFont: (AppFont) -> Unit,
-    onSelectTheme: (AppTheme) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     versionName: String = BuildConfig.VERSION_NAME,
@@ -134,6 +137,21 @@ fun SettingsScreen(
             SettingsDivider()
 
             SettingsToggleRow(
+                title = strings.vibrationTitle,
+                description = if (uiState.isVibrationEnabled) {
+                    strings.vibrationOnDesc
+                } else {
+                    strings.vibrationOffDesc
+                },
+                checked = uiState.isVibrationEnabled,
+                onCheckedChange = onToggleVibration,
+                rowTestTag = "settings_vibration_row",
+                switchTestTag = "settings_vibration_switch",
+            )
+
+            SettingsDivider()
+
+            SettingsToggleRow(
                 title = strings.auraFarmingTitle,
                 description = if (uiState.isAuraFarmingEnabled) {
                     strings.auraFarmingOnDesc
@@ -163,6 +181,69 @@ fun SettingsScreen(
 
             SettingsDivider()
 
+            // Navigate to dedicated Customize screen
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .heightIn(min = 72.dp)
+                    .clickable(role = Role.Button, onClick = onOpenCustomize)
+                    .padding(horizontal = 12.dp, vertical = 14.dp)
+                    .testTag("settings_customize_row"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = strings.customizeTitle,
+                        color = colors.onBackground,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                    )
+                    Text(
+                        text = strings.customizeDesc,
+                        color = colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                        ),
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+
+                // Overlapping mini color dots previewing current bg + text colors
+                Box(modifier = Modifier.size(width = 36.dp, height = 24.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(Color(uiState.backgroundColorArgb))
+                            .border(1.dp, colors.outline, CircleShape)
+                            .align(Alignment.CenterStart),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .offset(x = 12.dp)
+                            .clip(CircleShape)
+                            .background(Color(uiState.textColorArgb))
+                            .border(1.dp, colors.outline, CircleShape)
+                            .align(Alignment.CenterStart),
+                    )
+                }
+
+                Icon(
+                    painter = painterResource(R.drawable.ic_chevron_right),
+                    contentDescription = null,
+                    tint = colors.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+
+            SettingsDivider()
+
             SettingsOptionRow(
                 title = strings.languageTitle,
                 options = listOf(
@@ -172,32 +253,6 @@ fun SettingsScreen(
                 selected = uiState.language,
                 onSelect = onSelectLanguage,
                 rowTestTag = "settings_language_row",
-            )
-
-            SettingsDivider()
-
-            SettingsOptionRow(
-                title = strings.fontTitle,
-                options = listOf(
-                    AppFont.SANS to strings.fontSans,
-                    AppFont.ORIGINAL to strings.fontOriginal,
-                ),
-                selected = uiState.font,
-                onSelect = onSelectFont,
-                rowTestTag = "settings_font_row",
-            )
-
-            SettingsDivider()
-
-            SettingsOptionRow(
-                title = strings.themeTitle,
-                options = listOf(
-                    AppTheme.DARK to strings.themeDark,
-                    AppTheme.LIGHT to strings.themeLight,
-                ),
-                selected = uiState.theme,
-                onSelect = onSelectTheme,
-                rowTestTag = "settings_theme_row",
             )
 
             Spacer(modifier = Modifier.weight(1f))
@@ -239,7 +294,7 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsDivider() {
+internal fun SettingsDivider() {
     HorizontalDivider(
         color = MaterialTheme.colorScheme.outlineVariant,
         thickness = 1.dp,
@@ -382,10 +437,10 @@ private fun SettingsToggleRow(
 }
 
 @Composable
-private fun <T> SettingsOptionRow(
+internal fun <T> SettingsOptionRow(
     title: String,
     options: List<Pair<T, String>>,
-    selected: T,
+    selected: T?,
     onSelect: (T) -> Unit,
     rowTestTag: String,
 ) {
@@ -447,19 +502,19 @@ private fun <T> SettingsOptionRow(
 @Preview(showBackground = true, backgroundColor = 0xFF000000)
 @Composable
 private fun SettingsScreenDarkPreview() {
-    DemGioTheme(appTheme = AppTheme.DARK, appFont = AppFont.SANS) {
+    DemGioTheme {
         SettingsScreen(
             uiState = StopwatchUiState(isAuraFarmingEnabled = true),
             strings = stringsFor(AppLanguage.VI),
             onToggleTwoFingerReset = {},
+            onToggleVibration = {},
             onToggleAuraFarming = {},
             onPickCustomMusic = {},
             onDeleteCustomMusic = {},
+            onOpenCustomize = {},
             onSelectLanguage = {},
-            onSelectFont = {},
-            onSelectTheme = {},
             onBack = {},
-            versionName = "1.6",
+            versionName = "1.7",
         )
     }
 }

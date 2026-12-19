@@ -66,7 +66,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.theme.DemGioTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
@@ -141,8 +140,9 @@ fun StopwatchRoute(
     }
 
     val view = LocalView.current
-    DisposableEffect(view, uiState.phase, uiState.isSettingsOpen) {
-        view.keepScreenOn = !uiState.isSettingsOpen && uiState.phase == StopwatchPhase.RUNNING
+    DisposableEffect(view, uiState.phase, uiState.destination) {
+        view.keepScreenOn = uiState.destination == ScreenDestination.STOPWATCH &&
+            uiState.phase == StopwatchPhase.RUNNING
         onDispose {
             view.keepScreenOn = false
         }
@@ -170,45 +170,62 @@ fun StopwatchRoute(
     }
 
     AnimatedContent(
-        targetState = uiState.isSettingsOpen,
+        targetState = uiState.destination,
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
         transitionSpec = {
             fadeIn(animationSpec = tween(180)) togetherWith fadeOut(animationSpec = tween(160))
         },
-        label = "stopwatch_settings_transition",
-    ) { showSettings ->
-        if (showSettings) {
-            SettingsScreen(
-                uiState = uiState,
-                strings = strings,
-                onToggleTwoFingerReset = viewModel::setTwoFingerResetEnabled,
-                onToggleAuraFarming = viewModel::setAuraFarmingEnabled,
-                onPickCustomMusic = {
-                    pickMusicLauncher.launch(arrayOf("audio/mpeg", "audio/*"))
-                },
-                onDeleteCustomMusic = {
-                    CustomAudioStorage.deleteCustom(context)
-                    audioPlayer.invalidateSource()
-                    viewModel.setCustomAudioName(null)
-                },
-                onSelectLanguage = viewModel::setLanguage,
-                onSelectFont = viewModel::setFont,
-                onSelectTheme = viewModel::setTheme,
-                onBack = viewModel::closeSettings,
-            )
-        } else {
-            StopwatchScreen(
-                phase = uiState.phase,
-                displayMillis = displayMillis,
-                appFont = uiState.font,
-                strings = strings,
-                isTwoFingerResetEnabled = uiState.isTwoFingerResetEnabled,
-                onTap = viewModel::onTap,
-                onReset = viewModel::onReset,
-                onOpenSettings = viewModel::openSettings,
-            )
+        label = "screen_destination_transition",
+    ) { destination ->
+        when (destination) {
+            ScreenDestination.STOPWATCH -> {
+                StopwatchScreen(
+                    phase = uiState.phase,
+                    displayMillis = displayMillis,
+                    appFont = uiState.font,
+                    strings = strings,
+                    isTwoFingerResetEnabled = uiState.isTwoFingerResetEnabled,
+                    isVibrationEnabled = uiState.isVibrationEnabled,
+                    onTap = viewModel::onTap,
+                    onReset = viewModel::onReset,
+                    onOpenSettings = viewModel::openSettings,
+                )
+            }
+
+            ScreenDestination.SETTINGS -> {
+                SettingsScreen(
+                    uiState = uiState,
+                    strings = strings,
+                    onToggleTwoFingerReset = viewModel::setTwoFingerResetEnabled,
+                    onToggleVibration = viewModel::setVibrationEnabled,
+                    onToggleAuraFarming = viewModel::setAuraFarmingEnabled,
+                    onPickCustomMusic = {
+                        pickMusicLauncher.launch(arrayOf("audio/mpeg", "audio/*"))
+                    },
+                    onDeleteCustomMusic = {
+                        CustomAudioStorage.deleteCustom(context)
+                        audioPlayer.invalidateSource()
+                        viewModel.setCustomAudioName(null)
+                    },
+                    onOpenCustomize = viewModel::openCustomize,
+                    onSelectLanguage = viewModel::setLanguage,
+                    onBack = viewModel::closeSettings,
+                )
+            }
+
+            ScreenDestination.CUSTOMIZE -> {
+                CustomizeScreen(
+                    uiState = uiState,
+                    strings = strings,
+                    onSelectThemePreset = viewModel::setThemePreset,
+                    onSelectBackgroundColor = viewModel::setBackgroundColor,
+                    onSelectTextColor = viewModel::setTextColor,
+                    onSelectFont = viewModel::setFont,
+                    onBack = viewModel::closeCustomize,
+                )
+            }
         }
     }
 }
@@ -220,6 +237,7 @@ fun StopwatchScreen(
     appFont: AppFont,
     strings: AppStrings,
     isTwoFingerResetEnabled: Boolean,
+    isVibrationEnabled: Boolean,
     onTap: () -> Unit,
     onReset: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -232,6 +250,7 @@ fun StopwatchScreen(
 
     val currentPhase by rememberUpdatedState(phase)
     val currentTwoFingerResetEnabled by rememberUpdatedState(isTwoFingerResetEnabled)
+    val currentVibrationEnabled by rememberUpdatedState(isVibrationEnabled)
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnReset by rememberUpdatedState(onReset)
     val currentOnOpenSettings by rememberUpdatedState(onOpenSettings)
@@ -256,19 +275,21 @@ fun StopwatchScreen(
     val tapActionLabel = when (phase) {
         StopwatchPhase.IDLE -> strings.actionStart
         StopwatchPhase.RUNNING -> strings.actionStop
-        StopwatchPhase.STOPPED -> strings.actionRestart
+        StopwatchPhase.STOPPED -> if (isTwoFingerResetEnabled) strings.actionRestart else strings.actionReset
     }
 
     val accessibilityDescription = String.format(strings.statusFormat, formattedTime, stateLabel)
 
     val triggerSingleTap = {
-        hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        if (currentVibrationEnabled) {
+            hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
         currentOnTap()
     }
 
     val triggerReset = {
         if (currentTwoFingerResetEnabled) {
-            if (currentPhase != StopwatchPhase.IDLE) {
+            if (currentVibrationEnabled && currentPhase != StopwatchPhase.IDLE) {
                 hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
             }
             currentOnReset()
@@ -276,7 +297,9 @@ fun StopwatchScreen(
     }
 
     val triggerOpenSettings = {
-        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (currentVibrationEnabled) {
+            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
         currentOnOpenSettings()
     }
 
@@ -456,13 +479,14 @@ fun StopwatchScreen(
 @Preview(showBackground = true, backgroundColor = 0xFF000000)
 @Composable
 private fun StopwatchScreenIdlePreview() {
-    DemGioTheme(appTheme = AppTheme.DARK, appFont = AppFont.SANS) {
+    DemGioTheme {
         StopwatchScreen(
             phase = StopwatchPhase.IDLE,
             displayMillis = 0L,
             appFont = AppFont.SANS,
             strings = stringsFor(AppLanguage.VI),
-            isTwoFingerResetEnabled = true,
+            isTwoFingerResetEnabled = false,
+            isVibrationEnabled = true,
             onTap = {},
             onReset = {},
             onOpenSettings = {},

@@ -18,44 +18,68 @@ data class StopwatchUiState(
     val phase: StopwatchPhase = StopwatchPhase.IDLE,
     val startTimeNanos: Long = 0L,
     val frozenElapsedMillis: Long = 0L,
-    val isTwoFingerResetEnabled: Boolean = true,
+    val isTwoFingerResetEnabled: Boolean = false,
+    val isVibrationEnabled: Boolean = true,
     val isAuraFarmingEnabled: Boolean = false,
     val customAudioName: String? = null,
     val audioRevision: Int = 0,
     val language: AppLanguage = AppLanguage.VI,
     val font: AppFont = AppFont.SANS,
     val theme: AppTheme = AppTheme.DARK,
-    val isSettingsOpen: Boolean = false,
-)
+    val backgroundColorArgb: Int = DEFAULT_BG_COLOR,
+    val textColorArgb: Int = DEFAULT_TEXT_COLOR,
+    val destination: ScreenDestination = ScreenDestination.STOPWATCH,
+) {
+    companion object {
+        const val DEFAULT_BG_COLOR: Int = 0xFF000000.toInt()
+        const val DEFAULT_TEXT_COLOR: Int = 0xFFFFFFFF.toInt()
+    }
+}
 
 class StopwatchViewModel(
     private val clockNanos: () -> Long = { SystemClock.elapsedRealtimeNanos() },
-    initialTwoFingerResetEnabled: Boolean = true,
+    initialTwoFingerResetEnabled: Boolean = false,
+    initialVibrationEnabled: Boolean = true,
     initialAuraFarmingEnabled: Boolean = false,
     initialCustomAudioName: String? = null,
     initialLanguage: AppLanguage = AppLanguage.VI,
     initialFont: AppFont = AppFont.SANS,
     initialTheme: AppTheme = AppTheme.DARK,
+    initialBackgroundColorArgb: Int = StopwatchUiState.DEFAULT_BG_COLOR,
+    initialTextColorArgb: Int = StopwatchUiState.DEFAULT_TEXT_COLOR,
     private val onPersistTwoFingerReset: (Boolean) -> Unit = {},
+    private val onPersistVibration: (Boolean) -> Unit = {},
     private val onPersistAuraFarming: (Boolean) -> Unit = {},
     private val onPersistCustomAudioName: (String?) -> Unit = {},
     private val onPersistLanguage: (AppLanguage) -> Unit = {},
     private val onPersistFont: (AppFont) -> Unit = {},
     private val onPersistTheme: (AppTheme) -> Unit = {},
+    private val onPersistBackgroundColor: (Int) -> Unit = {},
+    private val onPersistTextColor: (Int) -> Unit = {},
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
         StopwatchUiState(
             isTwoFingerResetEnabled = initialTwoFingerResetEnabled,
+            isVibrationEnabled = initialVibrationEnabled,
             isAuraFarmingEnabled = initialAuraFarmingEnabled,
             customAudioName = initialCustomAudioName,
             language = initialLanguage,
             font = initialFont,
             theme = initialTheme,
+            backgroundColorArgb = initialBackgroundColorArgb,
+            textColorArgb = initialTextColorArgb,
         ),
     )
     val uiState: StateFlow<StopwatchUiState> = _uiState.asStateFlow()
 
+    /**
+     * When isTwoFingerResetEnabled == false (DEFAULT):
+     *   IDLE (0.000) -> RUNNING -> STOPPED -> IDLE (0.000) -> RUNNING
+     * When isTwoFingerResetEnabled == true:
+     *   IDLE (0.000) -> RUNNING -> STOPPED -> RUNNING (immediate restart)
+     *   and two-finger tap resets to IDLE (0.000).
+     */
     fun onTap() {
         val nowNanos = clockNanos()
         _uiState.update { current ->
@@ -75,11 +99,21 @@ class StopwatchViewModel(
                     )
                 }
 
-                StopwatchPhase.STOPPED -> current.copy(
-                    phase = StopwatchPhase.RUNNING,
-                    startTimeNanos = nowNanos,
-                    frozenElapsedMillis = 0L,
-                )
+                StopwatchPhase.STOPPED -> {
+                    if (current.isTwoFingerResetEnabled) {
+                        current.copy(
+                            phase = StopwatchPhase.RUNNING,
+                            startTimeNanos = nowNanos,
+                            frozenElapsedMillis = 0L,
+                        )
+                    } else {
+                        current.copy(
+                            phase = StopwatchPhase.IDLE,
+                            startTimeNanos = 0L,
+                            frozenElapsedMillis = 0L,
+                        )
+                    }
+                }
             }
         }
     }
@@ -96,16 +130,29 @@ class StopwatchViewModel(
     }
 
     fun openSettings() {
-        _uiState.update { it.copy(isSettingsOpen = true) }
+        _uiState.update { it.copy(destination = ScreenDestination.SETTINGS) }
     }
 
     fun closeSettings() {
-        _uiState.update { it.copy(isSettingsOpen = false) }
+        _uiState.update { it.copy(destination = ScreenDestination.STOPWATCH) }
+    }
+
+    fun openCustomize() {
+        _uiState.update { it.copy(destination = ScreenDestination.CUSTOMIZE) }
+    }
+
+    fun closeCustomize() {
+        _uiState.update { it.copy(destination = ScreenDestination.SETTINGS) }
     }
 
     fun setTwoFingerResetEnabled(enabled: Boolean) {
         _uiState.update { it.copy(isTwoFingerResetEnabled = enabled) }
         onPersistTwoFingerReset(enabled)
+    }
+
+    fun setVibrationEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(isVibrationEnabled = enabled) }
+        onPersistVibration(enabled)
     }
 
     fun setAuraFarmingEnabled(enabled: Boolean) {
@@ -133,9 +180,35 @@ class StopwatchViewModel(
         onPersistFont(font)
     }
 
-    fun setTheme(theme: AppTheme) {
-        _uiState.update { it.copy(theme = theme) }
+    fun setThemePreset(theme: AppTheme) {
+        val bg = when (theme) {
+            AppTheme.DARK -> StopwatchUiState.DEFAULT_BG_COLOR
+            AppTheme.LIGHT -> StopwatchUiState.DEFAULT_TEXT_COLOR
+        }
+        val fg = when (theme) {
+            AppTheme.DARK -> StopwatchUiState.DEFAULT_TEXT_COLOR
+            AppTheme.LIGHT -> StopwatchUiState.DEFAULT_BG_COLOR
+        }
+        _uiState.update {
+            it.copy(
+                theme = theme,
+                backgroundColorArgb = bg,
+                textColorArgb = fg,
+            )
+        }
         onPersistTheme(theme)
+        onPersistBackgroundColor(bg)
+        onPersistTextColor(fg)
+    }
+
+    fun setBackgroundColor(argb: Int) {
+        _uiState.update { it.copy(backgroundColorArgb = argb) }
+        onPersistBackgroundColor(argb)
+    }
+
+    fun setTextColor(argb: Int) {
+        _uiState.update { it.copy(textColorArgb = argb) }
+        onPersistTextColor(argb)
     }
 
     fun currentElapsedMillis(): Long {
@@ -149,33 +222,45 @@ class StopwatchViewModel(
 
     class Factory(
         private val initialTwoFingerResetEnabled: Boolean,
+        private val initialVibrationEnabled: Boolean,
         private val initialAuraFarmingEnabled: Boolean,
         private val initialCustomAudioName: String?,
         private val initialLanguage: AppLanguage,
         private val initialFont: AppFont,
         private val initialTheme: AppTheme,
+        private val initialBackgroundColorArgb: Int,
+        private val initialTextColorArgb: Int,
         private val onPersistTwoFingerReset: (Boolean) -> Unit,
+        private val onPersistVibration: (Boolean) -> Unit,
         private val onPersistAuraFarming: (Boolean) -> Unit,
         private val onPersistCustomAudioName: (String?) -> Unit,
         private val onPersistLanguage: (AppLanguage) -> Unit,
         private val onPersistFont: (AppFont) -> Unit,
         private val onPersistTheme: (AppTheme) -> Unit,
+        private val onPersistBackgroundColor: (Int) -> Unit,
+        private val onPersistTextColor: (Int) -> Unit,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return StopwatchViewModel(
                 initialTwoFingerResetEnabled = initialTwoFingerResetEnabled,
+                initialVibrationEnabled = initialVibrationEnabled,
                 initialAuraFarmingEnabled = initialAuraFarmingEnabled,
                 initialCustomAudioName = initialCustomAudioName,
                 initialLanguage = initialLanguage,
                 initialFont = initialFont,
                 initialTheme = initialTheme,
+                initialBackgroundColorArgb = initialBackgroundColorArgb,
+                initialTextColorArgb = initialTextColorArgb,
                 onPersistTwoFingerReset = onPersistTwoFingerReset,
+                onPersistVibration = onPersistVibration,
                 onPersistAuraFarming = onPersistAuraFarming,
                 onPersistCustomAudioName = onPersistCustomAudioName,
                 onPersistLanguage = onPersistLanguage,
                 onPersistFont = onPersistFont,
                 onPersistTheme = onPersistTheme,
+                onPersistBackgroundColor = onPersistBackgroundColor,
+                onPersistTextColor = onPersistTextColor,
             ) as T
         }
     }

@@ -10,11 +10,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.luminance
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stopwatch.AppFont
 import com.example.stopwatch.AppLanguage
 import com.example.stopwatch.AppTheme
 import com.example.stopwatch.StopwatchRoute
+import com.example.stopwatch.StopwatchUiState
 import com.example.stopwatch.StopwatchViewModel
 import com.example.ui.theme.DemGioTheme
 
@@ -25,14 +27,20 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: StopwatchViewModel by viewModels {
         StopwatchViewModel.Factory(
-            initialTwoFingerResetEnabled = prefs.getBoolean(KEY_TWO_FINGER_RESET_ENABLED, true),
+            initialTwoFingerResetEnabled = prefs.getBoolean(KEY_TWO_FINGER_RESET_ENABLED, false),
+            initialVibrationEnabled = prefs.getBoolean(KEY_VIBRATION_ENABLED, true),
             initialAuraFarmingEnabled = prefs.getBoolean(KEY_AURA_FARMING_ENABLED, false),
             initialCustomAudioName = prefs.getString(KEY_CUSTOM_AUDIO_NAME, null),
             initialLanguage = AppLanguage.fromKey(prefs.getString(KEY_LANGUAGE, null)),
             initialFont = AppFont.fromKey(prefs.getString(KEY_FONT, null)),
             initialTheme = AppTheme.fromKey(prefs.getString(KEY_THEME, null)),
+            initialBackgroundColorArgb = prefs.getInt(KEY_BG_COLOR, StopwatchUiState.DEFAULT_BG_COLOR),
+            initialTextColorArgb = prefs.getInt(KEY_TEXT_COLOR, StopwatchUiState.DEFAULT_TEXT_COLOR),
             onPersistTwoFingerReset = { enabled ->
                 prefs.edit().putBoolean(KEY_TWO_FINGER_RESET_ENABLED, enabled).apply()
+            },
+            onPersistVibration = { enabled ->
+                prefs.edit().putBoolean(KEY_VIBRATION_ENABLED, enabled).apply()
             },
             onPersistAuraFarming = { enabled ->
                 prefs.edit().putBoolean(KEY_AURA_FARMING_ENABLED, enabled).apply()
@@ -51,22 +59,29 @@ class MainActivity : ComponentActivity() {
             onPersistTheme = { theme ->
                 prefs.edit().putString(KEY_THEME, theme.key).apply()
             },
+            onPersistBackgroundColor = { argb ->
+                prefs.edit().putInt(KEY_BG_COLOR, argb).apply()
+            },
+            onPersistTextColor = { argb ->
+                prefs.edit().putInt(KEY_TEXT_COLOR, argb).apply()
+            },
         )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val initialTheme = AppTheme.fromKey(prefs.getString(KEY_THEME, null))
-        applySystemBars(initialTheme)
+        val initialBg = prefs.getInt(KEY_BG_COLOR, StopwatchUiState.DEFAULT_BG_COLOR)
+        applySystemBars(initialBg)
         super.onCreate(savedInstanceState)
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-            LaunchedEffect(uiState.theme) {
-                applySystemBars(uiState.theme)
+            LaunchedEffect(uiState.backgroundColorArgb) {
+                applySystemBars(uiState.backgroundColorArgb)
             }
 
             DemGioTheme(
-                appTheme = uiState.theme,
+                backgroundColor = androidx.compose.ui.graphics.Color(uiState.backgroundColorArgb),
+                textColor = androidx.compose.ui.graphics.Color(uiState.textColorArgb),
                 appFont = uiState.font,
             ) {
                 StopwatchRoute(
@@ -77,10 +92,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun applySystemBars(theme: AppTheme) {
-        val style = when (theme) {
-            AppTheme.DARK -> SystemBarStyle.dark(Color.TRANSPARENT)
-            AppTheme.LIGHT -> SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+    private fun applySystemBars(backgroundColorArgb: Int) {
+        val isLight = androidx.compose.ui.graphics.Color(backgroundColorArgb).luminance() >= 0.5f
+        val style = if (isLight) {
+            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.dark(Color.TRANSPARENT)
         }
         enableEdgeToEdge(
             statusBarStyle = style,
@@ -91,10 +108,13 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val PREFS_NAME = "stopwatch_prefs"
         private const val KEY_TWO_FINGER_RESET_ENABLED = "two_finger_reset_enabled"
+        private const val KEY_VIBRATION_ENABLED = "vibration_enabled"
         private const val KEY_AURA_FARMING_ENABLED = "aura_farming_enabled"
         private const val KEY_CUSTOM_AUDIO_NAME = "custom_audio_name"
         private const val KEY_LANGUAGE = "app_language"
         private const val KEY_FONT = "app_font"
         private const val KEY_THEME = "app_theme"
+        private const val KEY_BG_COLOR = "bg_color_argb"
+        private const val KEY_TEXT_COLOR = "text_color_argb"
     }
 }
