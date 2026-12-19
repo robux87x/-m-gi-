@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Đếm Giờ</string>
+    <string name="app_name">tiebik</string>
     <string name="stopwatch_initial_display">0.000</string>
     <string name="state_idle">Sẵn sàng</string>
     <string name="state_running">Đang chạy</string>

@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "DemGio"
+rootProject.name = "tiebik"
 
 include(":app")

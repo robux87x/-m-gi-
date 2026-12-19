@@ -459,7 +459,7 @@ private fun SettingsScreenDarkPreview() {
             onSelectFont = {},
             onSelectTheme = {},
             onBack = {},
-            versionName = "1.5",
+            versionName = "1.6",
         )
     }
 }
