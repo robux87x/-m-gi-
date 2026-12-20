@@ -6,9 +6,11 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,11 +39,17 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -63,7 +71,9 @@ fun SettingsScreen(
     onToggleVibration: (Boolean) -> Unit,
     onToggleAuraFarming: (Boolean) -> Unit,
     onPickCustomMusic: () -> Unit,
+    onSelectTrack: (String) -> Unit,
     onDeleteCustomMusic: () -> Unit,
+    onDeleteAllCustomTracks: () -> Unit,
     onOpenCustomize: () -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit,
     onBack: () -> Unit,
@@ -72,6 +82,9 @@ fun SettingsScreen(
 ) {
     BackHandler(onBack = onBack)
 
+    var showMusicPicker by remember { mutableStateOf(false) }
+    val hapticFeedback = LocalHapticFeedback.current
+    val selectedTrack = uiState.selectedTrack()
     val colors = MaterialTheme.colorScheme
 
     Column(
@@ -160,6 +173,12 @@ fun SettingsScreen(
                 },
                 checked = uiState.isAuraFarmingEnabled,
                 onCheckedChange = onToggleAuraFarming,
+                onLongClick = {
+                    if (uiState.isVibrationEnabled) {
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                    }
+                    showMusicPicker = true
+                },
                 rowTestTag = "settings_aura_farming_row",
                 switchTestTag = "settings_aura_farming_switch",
             )
@@ -171,8 +190,8 @@ fun SettingsScreen(
             ) {
                 CustomMusicSubRow(
                     title = strings.changeMusicTitle,
-                    subtitle = uiState.customAudioName ?: strings.defaultMusicLabel,
-                    hasCustomMusic = uiState.customAudioName != null,
+                    subtitle = selectedTrack.displayName,
+                    hasCustomMusic = !selectedTrack.isBuiltIn,
                     deleteCd = strings.deleteMusicCd,
                     onPickMusic = onPickCustomMusic,
                     onDeleteMusic = onDeleteCustomMusic,
@@ -291,6 +310,18 @@ fun SettingsScreen(
             }
         }
     }
+
+    if (showMusicPicker) {
+        MusicPickerDialog(
+            strings = strings,
+            builtInTracks = AudioTrackItem.BUILT_IN_TRACKS,
+            customTracks = uiState.customTracks,
+            selectedTrackId = selectedTrack.id,
+            onSelectTrack = onSelectTrack,
+            onDeleteAllCustomTracks = onDeleteAllCustomTracks,
+            onDismiss = { showMusicPicker = false },
+        )
+    }
 }
 
 @Composable
@@ -376,8 +407,9 @@ private fun CustomMusicSubRow(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SettingsToggleRow(
+internal fun SettingsToggleRow(
     title: String,
     description: String,
     checked: Boolean,
@@ -385,16 +417,26 @@ private fun SettingsToggleRow(
     rowTestTag: String,
     switchTestTag: String,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
+    val clickModifier = if (onLongClick != null) {
+        Modifier.combinedClickable(
+            role = Role.Switch,
+            onClick = { onCheckedChange(!checked) },
+            onLongClick = onLongClick,
+        )
+    } else {
+        Modifier.clickable(role = Role.Switch) {
+            onCheckedChange(!checked)
+        }
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .heightIn(min = 72.dp)
-            .clickable(role = Role.Switch) {
-                onCheckedChange(!checked)
-            }
+            .then(clickModifier)
             .padding(horizontal = 12.dp, vertical = 14.dp)
             .testTag(rowTestTag),
         verticalAlignment = Alignment.CenterVertically,
@@ -510,7 +552,9 @@ private fun SettingsScreenDarkPreview() {
             onToggleVibration = {},
             onToggleAuraFarming = {},
             onPickCustomMusic = {},
+            onSelectTrack = {},
             onDeleteCustomMusic = {},
+            onDeleteAllCustomTracks = {},
             onOpenCustomize = {},
             onSelectLanguage = {},
             onBack = {},

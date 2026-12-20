@@ -99,7 +99,7 @@ jobs:
         shell: bash
         run: |
           VERSION=$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
-          VERSION="${VERSION:-1.7}"
+          VERSION="${VERSION:-1.8}"
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
           cp app/build/outputs/apk/debug/app-debug.apk "tiebik-v${VERSION}.apk"
 

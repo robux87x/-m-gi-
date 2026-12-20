@@ -61,6 +61,7 @@ fun CustomizeScreen(
     onSelectBackgroundColor: (Int) -> Unit,
     onSelectTextColor: (Int) -> Unit,
     onSelectFont: (AppFont) -> Unit,
+    onToggleLandscape: (Boolean) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -164,6 +165,21 @@ fun CustomizeScreen(
                 selected = uiState.font,
                 onSelect = onSelectFont,
                 rowTestTag = "customize_font_row",
+            )
+
+            SettingsDivider()
+
+            SettingsToggleRow(
+                title = strings.landscapeTitle,
+                description = if (uiState.isLandscapeMode) {
+                    strings.landscapeOnDesc
+                } else {
+                    strings.landscapeOffDesc
+                },
+                checked = uiState.isLandscapeMode,
+                onCheckedChange = onToggleLandscape,
+                rowTestTag = "customize_landscape_row",
+                switchTestTag = "customize_landscape_switch",
             )
 
             SettingsDivider()
@@ -298,6 +314,7 @@ private fun CustomizeScreenPreview() {
             onSelectBackgroundColor = {},
             onSelectTextColor = {},
             onSelectFont = {},
+            onToggleLandscape = {},
             onBack = {},
         )
     }

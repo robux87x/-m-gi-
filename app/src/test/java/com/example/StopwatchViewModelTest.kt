@@ -3,6 +3,7 @@ package com.example
 import com.example.stopwatch.AppFont
 import com.example.stopwatch.AppLanguage
 import com.example.stopwatch.AppTheme
+import com.example.stopwatch.AudioTrackItem
 import com.example.stopwatch.ScreenDestination
 import com.example.stopwatch.StopwatchFormatter
 import com.example.stopwatch.StopwatchPhase
@@ -11,7 +12,7 @@ import com.example.stopwatch.formatHexRgb
 import com.example.stopwatch.parseHexRgb
 import com.example.stopwatch.stringsFor
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StopwatchViewModelTest {
@@ -76,14 +77,16 @@ class StopwatchViewModelTest {
     }
 
     @Test
-    fun navigation_vibration_andCustomColors_updateAndPersist() {
+    fun navigation_vibration_landscape_andCustomColors_updateAndPersist() {
         var persistedVib: Boolean? = null
+        var persistedLandscape: Boolean? = null
         var persistedBg: Int? = null
         var persistedText: Int? = null
 
         val vm = StopwatchViewModel(
             clockNanos = { fakeNanos },
             onPersistVibration = { persistedVib = it },
+            onPersistLandscapeMode = { persistedLandscape = it },
             onPersistBackgroundColor = { persistedBg = it },
             onPersistTextColor = { persistedText = it },
         )
@@ -105,6 +108,12 @@ class StopwatchViewModelTest {
         assertEquals(false, vm.uiState.value.isVibrationEnabled)
         assertEquals(false, persistedVib)
 
+        // Landscape defaults to false
+        assertEquals(false, vm.uiState.value.isLandscapeMode)
+        vm.setLandscapeMode(true)
+        assertEquals(true, vm.uiState.value.isLandscapeMode)
+        assertEquals(true, persistedLandscape)
+
         // Custom 16M colors
         val cyan = 0xFF00BCD4.toInt()
         val yellow = 0xFFFFEB3B.toInt()
@@ -124,17 +133,68 @@ class StopwatchViewModelTest {
     }
 
     @Test
+    fun musicLibrary_builtIns_history_andDeleteAll_workProperly() {
+        var persistedTracks: List<AudioTrackItem>? = null
+        var persistedSelectedId: String? = null
+
+        val vm = StopwatchViewModel(
+            clockNanos = { fakeNanos },
+            onPersistCustomTracks = { persistedTracks = it },
+            onPersistSelectedTrackId = { persistedSelectedId = it },
+        )
+
+        // Defaults to "be su be su"
+        assertEquals(AudioTrackItem.TRACK_ID_BE_SU_BE_SU, vm.uiState.value.selectedTrackId)
+        assertEquals("be su be su", vm.uiState.value.selectedTrack().displayName)
+        assertEquals(
+            listOf("be su be su", "hai phút hơn"),
+            AudioTrackItem.BUILT_IN_TRACKS.map { it.displayName },
+        )
+
+        // Switch to built-in "hai phút hơn"
+        vm.selectTrack(AudioTrackItem.TRACK_ID_HAI_PHUT_HON)
+        assertEquals("hai phút hơn", vm.uiState.value.selectedTrack().displayName)
+        assertEquals(AudioTrackItem.TRACK_ID_HAI_PHUT_HON, persistedSelectedId)
+
+        // Add two custom tracks — both preserved in history
+        val custom1 = AudioTrackItem(id = "custom:1", displayName = "track_1.mp3", isBuiltIn = false, fileName = "1.mp3")
+        val custom2 = AudioTrackItem(id = "custom:2", displayName = "track_2.mp3", isBuiltIn = false, fileName = "2.mp3")
+        vm.addCustomTrack(custom1)
+        vm.addCustomTrack(custom2)
+        assertEquals(listOf(custom1, custom2), vm.uiState.value.customTracks)
+        assertEquals("track_2.mp3", vm.uiState.value.selectedTrack().displayName)
+        assertEquals(listOf(custom1, custom2), persistedTracks)
+
+        // Switch back to custom1 and delete selected only
+        vm.selectTrack(custom1.id)
+        vm.deleteSelectedCustomTrack()
+        assertEquals(listOf(custom2), vm.uiState.value.customTracks)
+        assertEquals(AudioTrackItem.TRACK_ID_BE_SU_BE_SU, vm.uiState.value.selectedTrackId)
+
+        // Select remaining custom track and delete all -> reverts to "be su be su"
+        vm.selectTrack(custom2.id)
+        vm.deleteAllCustomTracks()
+        assertTrue(vm.uiState.value.customTracks.isEmpty())
+        assertEquals(AudioTrackItem.TRACK_ID_BE_SU_BE_SU, vm.uiState.value.selectedTrackId)
+        assertEquals(emptyList<AudioTrackItem>(), persistedTracks)
+        assertEquals(AudioTrackItem.TRACK_ID_BE_SU_BE_SU, persistedSelectedId)
+    }
+
+    @Test
     fun preferences_defaultsAndLabelsMatchSpec() {
         val vm = createViewModel()
         assertEquals(AppLanguage.VI, vm.uiState.value.language)
         assertEquals(AppFont.SANS, vm.uiState.value.font)
         assertEquals(AppTheme.DARK, vm.uiState.value.theme)
         assertEquals(false, vm.uiState.value.isAuraFarmingEnabled)
-        assertNull(vm.uiState.value.customAudioName)
+        assertEquals(false, vm.uiState.value.isLandscapeMode)
+        assertTrue(vm.uiState.value.customTracks.isEmpty())
 
         val vi = stringsFor(AppLanguage.VI)
         assertEquals("Tùy chỉnh", vi.customizeTitle)
         assertEquals("Rung", vi.vibrationTitle)
+        assertEquals("Xoay ngang", vi.landscapeTitle)
+        assertEquals("Xóa hết", vi.deleteAllMusic)
         assertEquals("Chọn màu nền", vi.backgroundColorTitle)
         assertEquals("Chọn màu chữ", vi.textColorTitle)
         assertEquals("Chạm hai ngón để về 0", vi.twoFingerResetTitle)

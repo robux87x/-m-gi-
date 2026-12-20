@@ -1,6 +1,7 @@
 package com.example
 
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -15,6 +16,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stopwatch.AppFont
 import com.example.stopwatch.AppLanguage
 import com.example.stopwatch.AppTheme
+import com.example.stopwatch.AudioTrackItem
+import com.example.stopwatch.CustomAudioStorage
 import com.example.stopwatch.StopwatchRoute
 import com.example.stopwatch.StopwatchUiState
 import com.example.stopwatch.StopwatchViewModel
@@ -26,11 +29,38 @@ class MainActivity : ComponentActivity() {
     }
 
     private val viewModel: StopwatchViewModel by viewModels {
+        val loadedTracks = CustomAudioStorage.deserializeTracks(
+            context = applicationContext,
+            json = prefs.getString(KEY_CUSTOM_TRACKS_JSON, null),
+        ).toMutableList()
+        var initialSelectedTrackId = prefs.getString(KEY_SELECTED_TRACK_ID, null)
+            ?: AudioTrackItem.TRACK_ID_BE_SU_BE_SU
+
+        // Migrate any legacy single-file custom track once so existing users keep their track
+        val legacyName = prefs.getString(KEY_CUSTOM_AUDIO_NAME, null)
+        val migrated = CustomAudioStorage.migrateLegacyTrackIfNeeded(
+            context = applicationContext,
+            legacyName = legacyName,
+        )
+        if (migrated != null) {
+            loadedTracks.add(migrated)
+            initialSelectedTrackId = migrated.id
+            prefs.edit()
+                .putString(KEY_CUSTOM_TRACKS_JSON, CustomAudioStorage.serializeTracks(loadedTracks))
+                .putString(KEY_SELECTED_TRACK_ID, initialSelectedTrackId)
+                .remove(KEY_CUSTOM_AUDIO_NAME)
+                .apply()
+        } else if (legacyName != null) {
+            prefs.edit().remove(KEY_CUSTOM_AUDIO_NAME).apply()
+        }
+
         StopwatchViewModel.Factory(
             initialTwoFingerResetEnabled = prefs.getBoolean(KEY_TWO_FINGER_RESET_ENABLED, false),
             initialVibrationEnabled = prefs.getBoolean(KEY_VIBRATION_ENABLED, true),
+            initialLandscapeMode = prefs.getBoolean(KEY_LANDSCAPE_MODE, false),
             initialAuraFarmingEnabled = prefs.getBoolean(KEY_AURA_FARMING_ENABLED, false),
-            initialCustomAudioName = prefs.getString(KEY_CUSTOM_AUDIO_NAME, null),
+            initialSelectedTrackId = initialSelectedTrackId,
+            initialCustomTracks = loadedTracks,
             initialLanguage = AppLanguage.fromKey(prefs.getString(KEY_LANGUAGE, null)),
             initialFont = AppFont.fromKey(prefs.getString(KEY_FONT, null)),
             initialTheme = AppTheme.fromKey(prefs.getString(KEY_THEME, null)),
@@ -42,13 +72,20 @@ class MainActivity : ComponentActivity() {
             onPersistVibration = { enabled ->
                 prefs.edit().putBoolean(KEY_VIBRATION_ENABLED, enabled).apply()
             },
+            onPersistLandscapeMode = { enabled ->
+                prefs.edit().putBoolean(KEY_LANDSCAPE_MODE, enabled).apply()
+            },
             onPersistAuraFarming = { enabled ->
                 prefs.edit().putBoolean(KEY_AURA_FARMING_ENABLED, enabled).apply()
             },
-            onPersistCustomAudioName = { name ->
-                prefs.edit().apply {
-                    if (name == null) remove(KEY_CUSTOM_AUDIO_NAME) else putString(KEY_CUSTOM_AUDIO_NAME, name)
-                }.apply()
+            onPersistSelectedTrackId = { trackId ->
+                prefs.edit().putString(KEY_SELECTED_TRACK_ID, trackId).apply()
+            },
+            onPersistCustomTracks = { tracks ->
+                prefs.edit().putString(
+                    KEY_CUSTOM_TRACKS_JSON,
+                    CustomAudioStorage.serializeTracks(tracks),
+                ).apply()
             },
             onPersistLanguage = { language ->
                 prefs.edit().putString(KEY_LANGUAGE, language.key).apply()
@@ -71,12 +108,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val initialBg = prefs.getInt(KEY_BG_COLOR, StopwatchUiState.DEFAULT_BG_COLOR)
         applySystemBars(initialBg)
+        applyOrientation(prefs.getBoolean(KEY_LANDSCAPE_MODE, false))
         super.onCreate(savedInstanceState)
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
             LaunchedEffect(uiState.backgroundColorArgb) {
                 applySystemBars(uiState.backgroundColorArgb)
+            }
+
+            LaunchedEffect(uiState.isLandscapeMode) {
+                applyOrientation(uiState.isLandscapeMode)
             }
 
             DemGioTheme(
@@ -89,6 +131,17 @@ class MainActivity : ComponentActivity() {
                     viewModel = viewModel,
                 )
             }
+        }
+    }
+
+    private fun applyOrientation(isLandscape: Boolean) {
+        val target = if (isLandscape) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+        if (requestedOrientation != target) {
+            requestedOrientation = target
         }
     }
 
@@ -109,8 +162,11 @@ class MainActivity : ComponentActivity() {
         private const val PREFS_NAME = "stopwatch_prefs"
         private const val KEY_TWO_FINGER_RESET_ENABLED = "two_finger_reset_enabled"
         private const val KEY_VIBRATION_ENABLED = "vibration_enabled"
+        private const val KEY_LANDSCAPE_MODE = "landscape_mode"
         private const val KEY_AURA_FARMING_ENABLED = "aura_farming_enabled"
         private const val KEY_CUSTOM_AUDIO_NAME = "custom_audio_name"
+        private const val KEY_SELECTED_TRACK_ID = "selected_track_id"
+        private const val KEY_CUSTOM_TRACKS_JSON = "custom_tracks_json"
         private const val KEY_LANGUAGE = "app_language"
         private const val KEY_FONT = "app_font"
         private const val KEY_THEME = "app_theme"

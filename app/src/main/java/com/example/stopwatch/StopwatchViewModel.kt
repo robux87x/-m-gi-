@@ -20,8 +20,10 @@ data class StopwatchUiState(
     val frozenElapsedMillis: Long = 0L,
     val isTwoFingerResetEnabled: Boolean = false,
     val isVibrationEnabled: Boolean = true,
+    val isLandscapeMode: Boolean = false,
     val isAuraFarmingEnabled: Boolean = false,
-    val customAudioName: String? = null,
+    val selectedTrackId: String = AudioTrackItem.TRACK_ID_BE_SU_BE_SU,
+    val customTracks: List<AudioTrackItem> = emptyList(),
     val audioRevision: Int = 0,
     val language: AppLanguage = AppLanguage.VI,
     val font: AppFont = AppFont.SANS,
@@ -30,6 +32,12 @@ data class StopwatchUiState(
     val textColorArgb: Int = DEFAULT_TEXT_COLOR,
     val destination: ScreenDestination = ScreenDestination.STOPWATCH,
 ) {
+    fun selectedTrack(): AudioTrackItem {
+        return AudioTrackItem.BUILT_IN_TRACKS.firstOrNull { it.id == selectedTrackId }
+            ?: customTracks.firstOrNull { it.id == selectedTrackId }
+            ?: AudioTrackItem.BE_SU_BE_SU
+    }
+
     companion object {
         const val DEFAULT_BG_COLOR: Int = 0xFF000000.toInt()
         const val DEFAULT_TEXT_COLOR: Int = 0xFFFFFFFF.toInt()
@@ -40,8 +48,10 @@ class StopwatchViewModel(
     private val clockNanos: () -> Long = { SystemClock.elapsedRealtimeNanos() },
     initialTwoFingerResetEnabled: Boolean = false,
     initialVibrationEnabled: Boolean = true,
+    initialLandscapeMode: Boolean = false,
     initialAuraFarmingEnabled: Boolean = false,
-    initialCustomAudioName: String? = null,
+    initialSelectedTrackId: String = AudioTrackItem.TRACK_ID_BE_SU_BE_SU,
+    initialCustomTracks: List<AudioTrackItem> = emptyList(),
     initialLanguage: AppLanguage = AppLanguage.VI,
     initialFont: AppFont = AppFont.SANS,
     initialTheme: AppTheme = AppTheme.DARK,
@@ -49,8 +59,10 @@ class StopwatchViewModel(
     initialTextColorArgb: Int = StopwatchUiState.DEFAULT_TEXT_COLOR,
     private val onPersistTwoFingerReset: (Boolean) -> Unit = {},
     private val onPersistVibration: (Boolean) -> Unit = {},
+    private val onPersistLandscapeMode: (Boolean) -> Unit = {},
     private val onPersistAuraFarming: (Boolean) -> Unit = {},
-    private val onPersistCustomAudioName: (String?) -> Unit = {},
+    private val onPersistSelectedTrackId: (String) -> Unit = {},
+    private val onPersistCustomTracks: (List<AudioTrackItem>) -> Unit = {},
     private val onPersistLanguage: (AppLanguage) -> Unit = {},
     private val onPersistFont: (AppFont) -> Unit = {},
     private val onPersistTheme: (AppTheme) -> Unit = {},
@@ -58,12 +70,20 @@ class StopwatchViewModel(
     private val onPersistTextColor: (Int) -> Unit = {},
 ) : ViewModel() {
 
+    private val resolvedInitialTrackId: String = when {
+        AudioTrackItem.BUILT_IN_TRACKS.any { it.id == initialSelectedTrackId } -> initialSelectedTrackId
+        initialCustomTracks.any { it.id == initialSelectedTrackId } -> initialSelectedTrackId
+        else -> AudioTrackItem.TRACK_ID_BE_SU_BE_SU
+    }
+
     private val _uiState = MutableStateFlow(
         StopwatchUiState(
             isTwoFingerResetEnabled = initialTwoFingerResetEnabled,
             isVibrationEnabled = initialVibrationEnabled,
+            isLandscapeMode = initialLandscapeMode,
             isAuraFarmingEnabled = initialAuraFarmingEnabled,
-            customAudioName = initialCustomAudioName,
+            selectedTrackId = resolvedInitialTrackId,
+            customTracks = initialCustomTracks,
             language = initialLanguage,
             font = initialFont,
             theme = initialTheme,
@@ -155,19 +175,73 @@ class StopwatchViewModel(
         onPersistVibration(enabled)
     }
 
+    fun setLandscapeMode(enabled: Boolean) {
+        _uiState.update { it.copy(isLandscapeMode = enabled) }
+        onPersistLandscapeMode(enabled)
+    }
+
     fun setAuraFarmingEnabled(enabled: Boolean) {
         _uiState.update { it.copy(isAuraFarmingEnabled = enabled) }
         onPersistAuraFarming(enabled)
     }
 
-    fun setCustomAudioName(name: String?) {
+    fun selectTrack(trackId: String) {
+        val current = _uiState.value
+        val valid = AudioTrackItem.BUILT_IN_TRACKS.any { it.id == trackId } ||
+            current.customTracks.any { it.id == trackId }
+        val targetId = if (valid) trackId else AudioTrackItem.TRACK_ID_BE_SU_BE_SU
         _uiState.update {
             it.copy(
-                customAudioName = name,
+                selectedTrackId = targetId,
                 audioRevision = it.audioRevision + 1,
             )
         }
-        onPersistCustomAudioName(name)
+        onPersistSelectedTrackId(targetId)
+    }
+
+    fun addCustomTrack(track: AudioTrackItem) {
+        val updatedTracks = _uiState.value.customTracks + track
+        _uiState.update {
+            it.copy(
+                customTracks = updatedTracks,
+                selectedTrackId = track.id,
+                audioRevision = it.audioRevision + 1,
+            )
+        }
+        onPersistCustomTracks(updatedTracks)
+        onPersistSelectedTrackId(track.id)
+    }
+
+    fun deleteSelectedCustomTrack() {
+        val current = _uiState.value
+        val selected = current.selectedTrack()
+        if (selected.isBuiltIn) return
+        val updatedTracks = current.customTracks.filterNot { it.id == selected.id }
+        val fallbackId = AudioTrackItem.TRACK_ID_BE_SU_BE_SU
+        _uiState.update {
+            it.copy(
+                customTracks = updatedTracks,
+                selectedTrackId = fallbackId,
+                audioRevision = it.audioRevision + 1,
+            )
+        }
+        onPersistCustomTracks(updatedTracks)
+        onPersistSelectedTrackId(fallbackId)
+    }
+
+    fun deleteAllCustomTracks() {
+        val current = _uiState.value
+        val selected = current.selectedTrack()
+        val nextTrackId = if (selected.isBuiltIn) current.selectedTrackId else AudioTrackItem.TRACK_ID_BE_SU_BE_SU
+        _uiState.update {
+            it.copy(
+                customTracks = emptyList(),
+                selectedTrackId = nextTrackId,
+                audioRevision = it.audioRevision + 1,
+            )
+        }
+        onPersistCustomTracks(emptyList())
+        onPersistSelectedTrackId(nextTrackId)
     }
 
     fun setLanguage(language: AppLanguage) {
@@ -223,8 +297,10 @@ class StopwatchViewModel(
     class Factory(
         private val initialTwoFingerResetEnabled: Boolean,
         private val initialVibrationEnabled: Boolean,
+        private val initialLandscapeMode: Boolean,
         private val initialAuraFarmingEnabled: Boolean,
-        private val initialCustomAudioName: String?,
+        private val initialSelectedTrackId: String,
+        private val initialCustomTracks: List<AudioTrackItem>,
         private val initialLanguage: AppLanguage,
         private val initialFont: AppFont,
         private val initialTheme: AppTheme,
@@ -232,8 +308,10 @@ class StopwatchViewModel(
         private val initialTextColorArgb: Int,
         private val onPersistTwoFingerReset: (Boolean) -> Unit,
         private val onPersistVibration: (Boolean) -> Unit,
+        private val onPersistLandscapeMode: (Boolean) -> Unit,
         private val onPersistAuraFarming: (Boolean) -> Unit,
-        private val onPersistCustomAudioName: (String?) -> Unit,
+        private val onPersistSelectedTrackId: (String) -> Unit,
+        private val onPersistCustomTracks: (List<AudioTrackItem>) -> Unit,
         private val onPersistLanguage: (AppLanguage) -> Unit,
         private val onPersistFont: (AppFont) -> Unit,
         private val onPersistTheme: (AppTheme) -> Unit,
@@ -245,8 +323,10 @@ class StopwatchViewModel(
             return StopwatchViewModel(
                 initialTwoFingerResetEnabled = initialTwoFingerResetEnabled,
                 initialVibrationEnabled = initialVibrationEnabled,
+                initialLandscapeMode = initialLandscapeMode,
                 initialAuraFarmingEnabled = initialAuraFarmingEnabled,
-                initialCustomAudioName = initialCustomAudioName,
+                initialSelectedTrackId = initialSelectedTrackId,
+                initialCustomTracks = initialCustomTracks,
                 initialLanguage = initialLanguage,
                 initialFont = initialFont,
                 initialTheme = initialTheme,
@@ -254,8 +334,10 @@ class StopwatchViewModel(
                 initialTextColorArgb = initialTextColorArgb,
                 onPersistTwoFingerReset = onPersistTwoFingerReset,
                 onPersistVibration = onPersistVibration,
+                onPersistLandscapeMode = onPersistLandscapeMode,
                 onPersistAuraFarming = onPersistAuraFarming,
-                onPersistCustomAudioName = onPersistCustomAudioName,
+                onPersistSelectedTrackId = onPersistSelectedTrackId,
+                onPersistCustomTracks = onPersistCustomTracks,
                 onPersistLanguage = onPersistLanguage,
                 onPersistFont = onPersistFont,
                 onPersistTheme = onPersistTheme,

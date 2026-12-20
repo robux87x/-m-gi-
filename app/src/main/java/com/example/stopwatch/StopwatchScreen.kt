@@ -98,12 +98,12 @@ fun StopwatchRoute(
     ) { uri ->
         if (uri != null) {
             coroutineScope.launch {
-                val savedName = withContext(Dispatchers.IO) {
+                val savedTrack = withContext(Dispatchers.IO) {
                     CustomAudioStorage.saveFromUri(context, uri)
                 }
-                if (savedName != null) {
+                if (savedTrack != null) {
                     audioPlayer.invalidateSource()
-                    viewModel.setCustomAudioName(savedName)
+                    viewModel.addCustomTrack(savedTrack)
                 } else {
                     Toast.makeText(context, strings.audioErrorToast, Toast.LENGTH_SHORT).show()
                 }
@@ -131,9 +131,9 @@ fun StopwatchRoute(
         uiState.isAuraFarmingEnabled &&
         uiState.phase == StopwatchPhase.RUNNING
 
-    LaunchedEffect(shouldPlayMusic, uiState.startTimeNanos, uiState.audioRevision) {
+    LaunchedEffect(shouldPlayMusic, uiState.startTimeNanos, uiState.audioRevision, uiState.selectedTrackId) {
         if (shouldPlayMusic) {
-            audioPlayer.playFromStart(useCustomAudio = uiState.customAudioName != null)
+            audioPlayer.playFromStart(uiState.selectedTrack())
         } else {
             audioPlayer.stopAndRewind()
         }
@@ -204,10 +204,30 @@ fun StopwatchRoute(
                     onPickCustomMusic = {
                         pickMusicLauncher.launch(arrayOf("audio/mpeg", "audio/*"))
                     },
-                    onDeleteCustomMusic = {
-                        CustomAudioStorage.deleteCustom(context)
+                    onSelectTrack = { trackId ->
                         audioPlayer.invalidateSource()
-                        viewModel.setCustomAudioName(null)
+                        viewModel.selectTrack(trackId)
+                    },
+                    onDeleteCustomMusic = {
+                        val selected = uiState.selectedTrack()
+                        if (!selected.isBuiltIn) {
+                            coroutineScope.launch {
+                                withContext(Dispatchers.IO) {
+                                    CustomAudioStorage.deleteTrack(context, selected)
+                                }
+                                audioPlayer.invalidateSource()
+                                viewModel.deleteSelectedCustomTrack()
+                            }
+                        }
+                    },
+                    onDeleteAllCustomTracks = {
+                        coroutineScope.launch {
+                            withContext(Dispatchers.IO) {
+                                CustomAudioStorage.deleteAllCustomTracks(context)
+                            }
+                            audioPlayer.invalidateSource()
+                            viewModel.deleteAllCustomTracks()
+                        }
                     },
                     onOpenCustomize = viewModel::openCustomize,
                     onSelectLanguage = viewModel::setLanguage,
@@ -223,6 +243,7 @@ fun StopwatchRoute(
                     onSelectBackgroundColor = viewModel::setBackgroundColor,
                     onSelectTextColor = viewModel::setTextColor,
                     onSelectFont = viewModel::setFont,
+                    onToggleLandscape = viewModel::setLandscapeMode,
                     onBack = viewModel::closeCustomize,
                 )
             }
