@@ -48,8 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -68,7 +67,6 @@ fun SettingsScreen(
     uiState: StopwatchUiState,
     strings: AppStrings,
     onToggleTwoFingerReset: (Boolean) -> Unit,
-    onToggleVibration: (Boolean) -> Unit,
     onToggleAuraFarming: (Boolean) -> Unit,
     onPickCustomMusic: () -> Unit,
     onSelectTrack: (String) -> Unit,
@@ -83,7 +81,7 @@ fun SettingsScreen(
     BackHandler(onBack = onBack)
 
     var showMusicPicker by remember { mutableStateOf(false) }
-    val hapticFeedback = LocalHapticFeedback.current
+    val uriHandler = LocalUriHandler.current
     val selectedTrack = uiState.selectedTrack()
     val colors = MaterialTheme.colorScheme
 
@@ -150,21 +148,6 @@ fun SettingsScreen(
             SettingsDivider()
 
             SettingsToggleRow(
-                title = strings.vibrationTitle,
-                description = if (uiState.isVibrationEnabled) {
-                    strings.vibrationOnDesc
-                } else {
-                    strings.vibrationOffDesc
-                },
-                checked = uiState.isVibrationEnabled,
-                onCheckedChange = onToggleVibration,
-                rowTestTag = "settings_vibration_row",
-                switchTestTag = "settings_vibration_switch",
-            )
-
-            SettingsDivider()
-
-            SettingsToggleRow(
                 title = strings.auraFarmingTitle,
                 description = if (uiState.isAuraFarmingEnabled) {
                     strings.auraFarmingOnDesc
@@ -174,9 +157,6 @@ fun SettingsScreen(
                 checked = uiState.isAuraFarmingEnabled,
                 onCheckedChange = onToggleAuraFarming,
                 onLongClick = {
-                    if (uiState.isVibrationEnabled) {
-                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                    }
                     showMusicPicker = true
                 },
                 rowTestTag = "settings_aura_farming_row",
@@ -280,22 +260,37 @@ fun SettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 16.dp)
+                    .padding(vertical = 12.dp)
                     .testTag("settings_footer"),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Text(
-                    text = String.format(strings.versionFormat, versionName),
-                    color = colors.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        letterSpacing = 0.3.sp,
-                    ),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.testTag("settings_version_text"),
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .heightIn(min = 48.dp)
+                        .clickable(role = Role.Button) {
+                            try {
+                                uriHandler.openUri(GITHUB_REPO_URL)
+                            } catch (_: Exception) {
+                                // Safely ignore if no browser is available
+                            }
+                        }
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .testTag("settings_version_text"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = String.format(strings.versionFormat, versionName),
+                        color = colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            letterSpacing = 0.3.sp,
+                        ),
+                        textAlign = TextAlign.Center,
+                    )
+                }
                 Text(
                     text = strings.authorCredit,
                     color = colors.onSurfaceVariant,
@@ -541,7 +536,9 @@ internal fun <T> SettingsOptionRow(
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF000000)
+private const val GITHUB_REPO_URL = "https://github.com/robux87x/-m-gi-"
+
+@Preview(showBackground = true, backgroundColor = 0xFF141414)
 @Composable
 private fun SettingsScreenDarkPreview() {
     DemGioTheme {
@@ -549,7 +546,6 @@ private fun SettingsScreenDarkPreview() {
             uiState = StopwatchUiState(isAuraFarmingEnabled = true),
             strings = stringsFor(AppLanguage.VI),
             onToggleTwoFingerReset = {},
-            onToggleVibration = {},
             onToggleAuraFarming = {},
             onPickCustomMusic = {},
             onSelectTrack = {},
@@ -558,7 +554,7 @@ private fun SettingsScreenDarkPreview() {
             onOpenCustomize = {},
             onSelectLanguage = {},
             onBack = {},
-            versionName = "1.7",
+            versionName = "1.8",
         )
     }
 }

@@ -41,12 +41,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -187,7 +185,6 @@ fun StopwatchRoute(
                     appFont = uiState.font,
                     strings = strings,
                     isTwoFingerResetEnabled = uiState.isTwoFingerResetEnabled,
-                    isVibrationEnabled = uiState.isVibrationEnabled,
                     onTap = viewModel::onTap,
                     onReset = viewModel::onReset,
                     onOpenSettings = viewModel::openSettings,
@@ -199,7 +196,6 @@ fun StopwatchRoute(
                     uiState = uiState,
                     strings = strings,
                     onToggleTwoFingerReset = viewModel::setTwoFingerResetEnabled,
-                    onToggleVibration = viewModel::setVibrationEnabled,
                     onToggleAuraFarming = viewModel::setAuraFarmingEnabled,
                     onPickCustomMusic = {
                         pickMusicLauncher.launch(arrayOf("audio/mpeg", "audio/*"))
@@ -258,20 +254,16 @@ fun StopwatchScreen(
     appFont: AppFont,
     strings: AppStrings,
     isTwoFingerResetEnabled: Boolean,
-    isVibrationEnabled: Boolean,
     onTap: () -> Unit,
     onReset: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val hapticFeedback = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     var isPressed by remember { mutableStateOf(false) }
 
-    val currentPhase by rememberUpdatedState(phase)
     val currentTwoFingerResetEnabled by rememberUpdatedState(isTwoFingerResetEnabled)
-    val currentVibrationEnabled by rememberUpdatedState(isVibrationEnabled)
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnReset by rememberUpdatedState(onReset)
     val currentOnOpenSettings by rememberUpdatedState(onOpenSettings)
@@ -302,25 +294,16 @@ fun StopwatchScreen(
     val accessibilityDescription = String.format(strings.statusFormat, formattedTime, stateLabel)
 
     val triggerSingleTap = {
-        if (currentVibrationEnabled) {
-            hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        }
         currentOnTap()
     }
 
     val triggerReset = {
         if (currentTwoFingerResetEnabled) {
-            if (currentVibrationEnabled && currentPhase != StopwatchPhase.IDLE) {
-                hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-            }
             currentOnReset()
         }
     }
 
     val triggerOpenSettings = {
-        if (currentVibrationEnabled) {
-            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-        }
         currentOnOpenSettings()
     }
 
@@ -497,7 +480,7 @@ fun StopwatchScreen(
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF000000)
+@Preview(showBackground = true, backgroundColor = 0xFF141414)
 @Composable
 private fun StopwatchScreenIdlePreview() {
     DemGioTheme {
@@ -507,7 +490,6 @@ private fun StopwatchScreenIdlePreview() {
             appFont = AppFont.SANS,
             strings = stringsFor(AppLanguage.VI),
             isTwoFingerResetEnabled = false,
-            isVibrationEnabled = true,
             onTap = {},
             onReset = {},
             onOpenSettings = {},

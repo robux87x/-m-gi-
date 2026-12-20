@@ -19,7 +19,6 @@ data class StopwatchUiState(
     val startTimeNanos: Long = 0L,
     val frozenElapsedMillis: Long = 0L,
     val isTwoFingerResetEnabled: Boolean = false,
-    val isVibrationEnabled: Boolean = true,
     val isLandscapeMode: Boolean = false,
     val isAuraFarmingEnabled: Boolean = false,
     val selectedTrackId: String = AudioTrackItem.TRACK_ID_BE_SU_BE_SU,
@@ -39,7 +38,7 @@ data class StopwatchUiState(
     }
 
     companion object {
-        const val DEFAULT_BG_COLOR: Int = 0xFF000000.toInt()
+        const val DEFAULT_BG_COLOR: Int = 0xFF141414.toInt()
         const val DEFAULT_TEXT_COLOR: Int = 0xFFFFFFFF.toInt()
     }
 }
@@ -47,7 +46,6 @@ data class StopwatchUiState(
 class StopwatchViewModel(
     private val clockNanos: () -> Long = { SystemClock.elapsedRealtimeNanos() },
     initialTwoFingerResetEnabled: Boolean = false,
-    initialVibrationEnabled: Boolean = true,
     initialLandscapeMode: Boolean = false,
     initialAuraFarmingEnabled: Boolean = false,
     initialSelectedTrackId: String = AudioTrackItem.TRACK_ID_BE_SU_BE_SU,
@@ -58,7 +56,6 @@ class StopwatchViewModel(
     initialBackgroundColorArgb: Int = StopwatchUiState.DEFAULT_BG_COLOR,
     initialTextColorArgb: Int = StopwatchUiState.DEFAULT_TEXT_COLOR,
     private val onPersistTwoFingerReset: (Boolean) -> Unit = {},
-    private val onPersistVibration: (Boolean) -> Unit = {},
     private val onPersistLandscapeMode: (Boolean) -> Unit = {},
     private val onPersistAuraFarming: (Boolean) -> Unit = {},
     private val onPersistSelectedTrackId: (String) -> Unit = {},
@@ -79,7 +76,6 @@ class StopwatchViewModel(
     private val _uiState = MutableStateFlow(
         StopwatchUiState(
             isTwoFingerResetEnabled = initialTwoFingerResetEnabled,
-            isVibrationEnabled = initialVibrationEnabled,
             isLandscapeMode = initialLandscapeMode,
             isAuraFarmingEnabled = initialAuraFarmingEnabled,
             selectedTrackId = resolvedInitialTrackId,
@@ -168,11 +164,6 @@ class StopwatchViewModel(
     fun setTwoFingerResetEnabled(enabled: Boolean) {
         _uiState.update { it.copy(isTwoFingerResetEnabled = enabled) }
         onPersistTwoFingerReset(enabled)
-    }
-
-    fun setVibrationEnabled(enabled: Boolean) {
-        _uiState.update { it.copy(isVibrationEnabled = enabled) }
-        onPersistVibration(enabled)
     }
 
     fun setLandscapeMode(enabled: Boolean) {
@@ -296,7 +287,6 @@ class StopwatchViewModel(
 
     class Factory(
         private val initialTwoFingerResetEnabled: Boolean,
-        private val initialVibrationEnabled: Boolean,
         private val initialLandscapeMode: Boolean,
         private val initialAuraFarmingEnabled: Boolean,
         private val initialSelectedTrackId: String,
@@ -307,7 +297,6 @@ class StopwatchViewModel(
         private val initialBackgroundColorArgb: Int,
         private val initialTextColorArgb: Int,
         private val onPersistTwoFingerReset: (Boolean) -> Unit,
-        private val onPersistVibration: (Boolean) -> Unit,
         private val onPersistLandscapeMode: (Boolean) -> Unit,
         private val onPersistAuraFarming: (Boolean) -> Unit,
         private val onPersistSelectedTrackId: (String) -> Unit,
@@ -322,7 +311,6 @@ class StopwatchViewModel(
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return StopwatchViewModel(
                 initialTwoFingerResetEnabled = initialTwoFingerResetEnabled,
-                initialVibrationEnabled = initialVibrationEnabled,
                 initialLandscapeMode = initialLandscapeMode,
                 initialAuraFarmingEnabled = initialAuraFarmingEnabled,
                 initialSelectedTrackId = initialSelectedTrackId,
@@ -333,7 +321,6 @@ class StopwatchViewModel(
                 initialBackgroundColorArgb = initialBackgroundColorArgb,
                 initialTextColorArgb = initialTextColorArgb,
                 onPersistTwoFingerReset = onPersistTwoFingerReset,
-                onPersistVibration = onPersistVibration,
                 onPersistLandscapeMode = onPersistLandscapeMode,
                 onPersistAuraFarming = onPersistAuraFarming,
                 onPersistSelectedTrackId = onPersistSelectedTrackId,

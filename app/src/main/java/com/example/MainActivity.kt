@@ -56,7 +56,6 @@ class MainActivity : ComponentActivity() {
 
         StopwatchViewModel.Factory(
             initialTwoFingerResetEnabled = prefs.getBoolean(KEY_TWO_FINGER_RESET_ENABLED, false),
-            initialVibrationEnabled = prefs.getBoolean(KEY_VIBRATION_ENABLED, true),
             initialLandscapeMode = prefs.getBoolean(KEY_LANDSCAPE_MODE, false),
             initialAuraFarmingEnabled = prefs.getBoolean(KEY_AURA_FARMING_ENABLED, false),
             initialSelectedTrackId = initialSelectedTrackId,
@@ -68,9 +67,6 @@ class MainActivity : ComponentActivity() {
             initialTextColorArgb = prefs.getInt(KEY_TEXT_COLOR, StopwatchUiState.DEFAULT_TEXT_COLOR),
             onPersistTwoFingerReset = { enabled ->
                 prefs.edit().putBoolean(KEY_TWO_FINGER_RESET_ENABLED, enabled).apply()
-            },
-            onPersistVibration = { enabled ->
-                prefs.edit().putBoolean(KEY_VIBRATION_ENABLED, enabled).apply()
             },
             onPersistLandscapeMode = { enabled ->
                 prefs.edit().putBoolean(KEY_LANDSCAPE_MODE, enabled).apply()
@@ -161,7 +157,6 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val PREFS_NAME = "stopwatch_prefs"
         private const val KEY_TWO_FINGER_RESET_ENABLED = "two_finger_reset_enabled"
-        private const val KEY_VIBRATION_ENABLED = "vibration_enabled"
         private const val KEY_LANDSCAPE_MODE = "landscape_mode"
         private const val KEY_AURA_FARMING_ENABLED = "aura_farming_enabled"
         private const val KEY_CUSTOM_AUDIO_NAME = "custom_audio_name"

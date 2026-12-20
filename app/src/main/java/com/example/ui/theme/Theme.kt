@@ -11,7 +11,7 @@ import com.example.stopwatch.AppFont
 
 @Composable
 fun DemGioTheme(
-    backgroundColor: Color = PureBlack,
+    backgroundColor: Color = DefaultDarkBg,
     textColor: Color = PureWhite,
     appFont: AppFont = AppFont.SANS,
     content: @Composable () -> Unit,

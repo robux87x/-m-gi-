@@ -3,6 +3,7 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 
 val PureBlack = Color(0xFF000000)
+val DefaultDarkBg = Color(0xFF141414)
 val PureWhite = Color(0xFFFFFFFF)
 
 val DarkMuted = Color(0xFF9E9E9E)

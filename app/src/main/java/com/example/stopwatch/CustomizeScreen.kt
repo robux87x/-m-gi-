@@ -303,7 +303,7 @@ private fun ColorPickerRow(
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF000000)
+@Preview(showBackground = true, backgroundColor = 0xFF141414)
 @Composable
 private fun CustomizeScreenPreview() {
     DemGioTheme {

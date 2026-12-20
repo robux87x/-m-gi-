@@ -77,15 +77,13 @@ class StopwatchViewModelTest {
     }
 
     @Test
-    fun navigation_vibration_landscape_andCustomColors_updateAndPersist() {
-        var persistedVib: Boolean? = null
+    fun navigation_landscape_andCustomColors_updateAndPersist() {
         var persistedLandscape: Boolean? = null
         var persistedBg: Int? = null
         var persistedText: Int? = null
 
         val vm = StopwatchViewModel(
             clockNanos = { fakeNanos },
-            onPersistVibration = { persistedVib = it },
             onPersistLandscapeMode = { persistedLandscape = it },
             onPersistBackgroundColor = { persistedBg = it },
             onPersistTextColor = { persistedText = it },
@@ -102,17 +100,14 @@ class StopwatchViewModelTest {
         vm.closeSettings()
         assertEquals(ScreenDestination.STOPWATCH, vm.uiState.value.destination)
 
-        // Vibration defaults to true
-        assertEquals(true, vm.uiState.value.isVibrationEnabled)
-        vm.setVibrationEnabled(false)
-        assertEquals(false, vm.uiState.value.isVibrationEnabled)
-        assertEquals(false, persistedVib)
-
         // Landscape defaults to false
         assertEquals(false, vm.uiState.value.isLandscapeMode)
         vm.setLandscapeMode(true)
         assertEquals(true, vm.uiState.value.isLandscapeMode)
         assertEquals(true, persistedLandscape)
+
+        // Default dark background is #141414
+        assertEquals(0xFF141414.toInt(), vm.uiState.value.backgroundColorArgb)
 
         // Custom 16M colors
         val cyan = 0xFF00BCD4.toInt()
@@ -126,10 +121,14 @@ class StopwatchViewModelTest {
         assertEquals("00BCD4", formatHexRgb(cyan))
         assertEquals(cyan, parseHexRgb("00BCD4"))
 
-        // Theme preset restores black/white or white/black
+        // Theme presets use #141414 for dark and #FFFFFF for light
         vm.setThemePreset(AppTheme.LIGHT)
         assertEquals(0xFFFFFFFF.toInt(), vm.uiState.value.backgroundColorArgb)
-        assertEquals(0xFF000000.toInt(), vm.uiState.value.textColorArgb)
+        assertEquals(0xFF141414.toInt(), vm.uiState.value.textColorArgb)
+
+        vm.setThemePreset(AppTheme.DARK)
+        assertEquals(0xFF141414.toInt(), vm.uiState.value.backgroundColorArgb)
+        assertEquals(0xFFFFFFFF.toInt(), vm.uiState.value.textColorArgb)
     }
 
     @Test
@@ -186,13 +185,14 @@ class StopwatchViewModelTest {
         assertEquals(AppLanguage.VI, vm.uiState.value.language)
         assertEquals(AppFont.SANS, vm.uiState.value.font)
         assertEquals(AppTheme.DARK, vm.uiState.value.theme)
+        assertEquals(0xFF141414.toInt(), vm.uiState.value.backgroundColorArgb)
         assertEquals(false, vm.uiState.value.isAuraFarmingEnabled)
         assertEquals(false, vm.uiState.value.isLandscapeMode)
         assertTrue(vm.uiState.value.customTracks.isEmpty())
 
         val vi = stringsFor(AppLanguage.VI)
         assertEquals("Tùy chỉnh", vi.customizeTitle)
-        assertEquals("Rung", vi.vibrationTitle)
+        assertEquals("Thêm nhạc", vi.changeMusicTitle)
         assertEquals("Xoay ngang", vi.landscapeTitle)
         assertEquals("Xóa hết", vi.deleteAllMusic)
         assertEquals("Chọn màu nền", vi.backgroundColorTitle)
